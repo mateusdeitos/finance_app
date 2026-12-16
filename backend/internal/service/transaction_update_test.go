@@ -6715,6 +6715,162 @@ func (suite *TransactionUpdateWithDBTestSuite) TestUpdate_TypeChangeToTransferOn
 	suite.Assert().Equal(domain.TransactionTypeExpense, source.Type)
 }
 
+// TestInstallmentScenario18_SharedAccount_StandaloneToRecurrence_MirrorsNewInstallments
+// is a regression test for an edit that turns a standalone shared-account
+// transaction into installments: the installments the edit creates used to be
+// persisted without the partner's inverted mirror, because the mirror was only
+// built for split settings (which shared accounts never carry). The partner then
+// saw only the first installment, and the two sides' balances drifted apart.
+func (suite *TransactionUpdateWithDBTestSuite) TestInstallmentScenario18_SharedAccount_StandaloneToRecurrence_MirrorsNewInstallments() {
+	ctx := context.Background()
+
+	userA, err := suite.createTestUser(ctx)
+	suite.Require().NoError(err)
+	userB, err := suite.createTestUser(ctx)
+	suite.Require().NoError(err)
+
+	conn, err := suite.createAcceptedTestUserConnection(ctx, userA.ID, userB.ID, 50)
+	suite.Require().NoError(err)
+
+	category, err := suite.createTestCategory(ctx, userA)
+	suite.Require().NoError(err)
+
+	d := now()
+	txID, err := suite.Services.Transaction.Create(ctx, userA.ID, &domain.TransactionCreateRequest{
+		TransactionType: domain.TransactionTypeExpense,
+		AccountID:       conn.FromAccountID,
+		CategoryID:      category.ID,
+		Amount:          2400,
+		Date:            domain.Date{Time: d},
+		Description:     "shared account standalone",
+	})
+	suite.Require().NoError(err)
+
+	// Same payload shape the frontend ships for a shared-account edit: no split
+	// settings (they are never seeded for connection accounts).
+	err = suite.Services.Transaction.Update(ctx, txID, userA.ID, &domain.TransactionUpdateRequest{
+		PropagationSettings: domain.TransactionPropagationSettingsAll,
+		RecurrenceSettings: &domain.RecurrenceSettings{
+			Type:               domain.RecurrenceTypeMonthly,
+			CurrentInstallment: 1,
+			TotalInstallments:  2,
+		},
+	})
+	suite.Require().NoError(err)
+
+	suite.requireSharedAccountMirrorsForEveryInstallment(ctx, conn, userA.ID, userB.ID, 2, 2400)
+}
+
+// TestInstallmentScenario18b_SharedAccount_IncreaseInstallments_MirrorsNewInstallments
+// covers the same gap when the shared-account transaction already has
+// installments and the edit raises the installment count.
+func (suite *TransactionUpdateWithDBTestSuite) TestInstallmentScenario18b_SharedAccount_IncreaseInstallments_MirrorsNewInstallments() {
+	ctx := context.Background()
+
+	userA, err := suite.createTestUser(ctx)
+	suite.Require().NoError(err)
+	userB, err := suite.createTestUser(ctx)
+	suite.Require().NoError(err)
+
+	conn, err := suite.createAcceptedTestUserConnection(ctx, userA.ID, userB.ID, 50)
+	suite.Require().NoError(err)
+
+	category, err := suite.createTestCategory(ctx, userA)
+	suite.Require().NoError(err)
+
+	d := now()
+	_, err = suite.Services.Transaction.Create(ctx, userA.ID, &domain.TransactionCreateRequest{
+		TransactionType: domain.TransactionTypeExpense,
+		AccountID:       conn.FromAccountID,
+		CategoryID:      category.ID,
+		Amount:          1000,
+		Date:            domain.Date{Time: d},
+		Description:     "shared account recurring",
+		RecurrenceSettings: &domain.RecurrenceSettings{
+			Type:               domain.RecurrenceTypeMonthly,
+			CurrentInstallment: 1,
+			TotalInstallments:  2,
+		},
+	})
+	suite.Require().NoError(err)
+
+	installmentsBefore, err := suite.Repos.Transaction.Search(ctx, domain.TransactionFilter{
+		UserID: &userA.ID,
+		SortBy: &domain.SortBy{Field: "installment_number", Order: domain.SortOrderAsc},
+	})
+	suite.Require().NoError(err)
+	suite.Require().Len(installmentsBefore, 2)
+
+	err = suite.Services.Transaction.Update(ctx, installmentsBefore[0].ID, userA.ID, &domain.TransactionUpdateRequest{
+		PropagationSettings: domain.TransactionPropagationSettingsAll,
+		RecurrenceSettings: &domain.RecurrenceSettings{
+			Type:               domain.RecurrenceTypeMonthly,
+			CurrentInstallment: 1,
+			TotalInstallments:  4,
+		},
+	})
+	suite.Require().NoError(err)
+
+	suite.requireSharedAccountMirrorsForEveryInstallment(ctx, conn, userA.ID, userB.ID, 4, 1000)
+}
+
+// requireSharedAccountMirrorsForEveryInstallment asserts the shared-account
+// invariant across a whole series: each of the author's installments on the
+// connection account has exactly one inverted mirror on the partner's connection
+// account, with the same amount, date and installment number, all mirrors share
+// one partner recurrence sized to the series, and no settlement exists.
+func (suite *TransactionUpdateWithDBTestSuite) requireSharedAccountMirrorsForEveryInstallment(
+	ctx context.Context,
+	conn *domain.UserConnection,
+	authorID, partnerID, expectedInstallments int,
+	amount int64,
+) {
+	authorTxs, err := suite.Repos.Transaction.Search(ctx, domain.TransactionFilter{
+		UserID:     &authorID,
+		AccountIDs: []int{conn.FromAccountID},
+		SortBy:     &domain.SortBy{Field: "installment_number", Order: domain.SortOrderAsc},
+	})
+	suite.Require().NoError(err)
+	suite.Require().Len(authorTxs, expectedInstallments, "author installments")
+
+	partnerTxs, err := suite.Repos.Transaction.Search(ctx, domain.TransactionFilter{
+		UserID: &partnerID,
+		SortBy: &domain.SortBy{Field: "installment_number", Order: domain.SortOrderAsc},
+	})
+	suite.Require().NoError(err)
+	suite.Require().Len(partnerTxs, expectedInstallments, "partner must have one mirror per installment")
+
+	partnerRecurrenceID := lo.FromPtr(partnerTxs[0].TransactionRecurrenceID)
+	suite.Require().NotZero(partnerRecurrenceID, "partner mirrors must belong to a recurrence")
+
+	authorTxIDs := make([]int, 0, len(authorTxs))
+	for i := range authorTxs {
+		author := authorTxs[i]
+		mirror := partnerTxs[i]
+		authorTxIDs = append(authorTxIDs, author.ID)
+
+		suite.Assert().Equal(i+1, lo.FromPtr(author.InstallmentNumber), "author installment_number[%d]", i)
+		suite.Require().Len(author.LinkedTransactions, 1, "author installment %d must link to its mirror", i+1)
+		suite.Assert().Equal(mirror.ID, author.LinkedTransactions[0].ID, "author installment %d links to the partner mirror", i+1)
+
+		suite.Assert().Equal(i+1, lo.FromPtr(mirror.InstallmentNumber), "mirror installment_number[%d]", i)
+		suite.Assert().Equal(conn.ToAccountID, mirror.AccountID, "mirror[%d] lives on the partner's connection account", i)
+		suite.Assert().Equal(domain.TransactionTypeIncome, mirror.Type, "mirror[%d] is the inverted type", i)
+		suite.Assert().Equal(domain.OperationTypeCredit, mirror.OperationType, "mirror[%d] is the inverted operation", i)
+		suite.Assert().Equal(amount, mirror.Amount, "mirror[%d] amount matches the author's", i)
+		suite.Assert().Equal(author.Date, mirror.Date, "mirror[%d] date matches the author's installment", i)
+		suite.Assert().Equal(authorID, lo.FromPtr(mirror.OriginalUserID), "mirror[%d] original user is the author", i)
+		suite.Assert().Equal(partnerRecurrenceID, lo.FromPtr(mirror.TransactionRecurrenceID), "mirror[%d] joins the partner's recurrence", i)
+	}
+
+	suite.Require().NotNil(partnerTxs[0].TransactionRecurrence)
+	suite.Assert().Equal(expectedInstallments, partnerTxs[0].TransactionRecurrence.Installments, "partner recurrence sized to the series")
+
+	settlements, err := suite.Repos.Settlement.Search(ctx, domain.SettlementFilter{SourceTransactionIDs: authorTxIDs})
+	suite.Require().NoError(err)
+	suite.Assert().Empty(settlements, "shared-account installments never produce settlements")
+}
+
 func TestTransactionUpdateWithDB(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")

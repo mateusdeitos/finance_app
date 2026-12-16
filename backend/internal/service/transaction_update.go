@@ -267,10 +267,14 @@ func (s *transactionService) Update(ctx context.Context, id, userID int, req *do
 // allowed on shared accounts (mirrors the create-time rule), so a transfer type
 // change is rejected explicitly instead of being silently dropped.
 func (s *transactionService) resolveUpdateScenario(ctx context.Context, data *transactionUpdateData, previousTransaction *domain.Transaction) error {
-	var err error
-	data.isSharedAccountEdit, err = s.detectSharedAccountEdit(ctx, previousTransaction, data.isLinkedTxEdit, data.sourceIDs)
+	sharedConn, err := s.detectSharedAccountEdit(ctx, previousTransaction, data.isLinkedTxEdit, data.sourceIDs)
 	if err != nil {
 		return err
+	}
+	data.isSharedAccountEdit = sharedConn != nil
+	if data.isSharedAccountEdit && !data.isLinkedTxEdit {
+		sharedConn.SwapIfNeeded(data.userID)
+		data.sharedAccountConnection = sharedConn
 	}
 
 	if data.isSharedAccountEdit && lo.FromPtr(data.req.TransactionType) == domain.TransactionTypeTransfer {
@@ -296,25 +300,28 @@ func (s *transactionService) resolveUpdateScenario(ctx context.Context, data *tr
 // share the same amount. The discriminator is the SOURCE transaction's account:
 // a split's source lives on a private account, a shared-account transaction's
 // source on a connection account. Only worth checking when a mirror exists.
-func (s *transactionService) detectSharedAccountEdit(ctx context.Context, previousTransaction *domain.Transaction, isLinkedTxEdit bool, sourceIDs []int) (bool, error) {
+//
+// It returns the source account's connection (nil when the edit is not a
+// shared-account edit), oriented as stored — callers swap it as needed.
+func (s *transactionService) detectSharedAccountEdit(ctx context.Context, previousTransaction *domain.Transaction, isLinkedTxEdit bool, sourceIDs []int) (*domain.UserConnection, error) {
 	if !isLinkedTxEdit && len(previousTransaction.LinkedTransactions) == 0 {
-		return false, nil
+		return nil, nil
 	}
 
 	sourceForDetection := previousTransaction
 	if isLinkedTxEdit {
 		src, err := s.transactionRepo.SearchOne(ctx, domain.TransactionFilter{IDs: []int{sourceIDs[0]}})
 		if err != nil {
-			return false, err
+			return nil, err
 		}
 		sourceForDetection = src
 	}
 
 	sourceAccount, err := s.services.Account.GetByID(ctx, sourceForDetection.UserID, sourceForDetection.AccountID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	return sourceAccount.UserConnection != nil, nil
+	return sourceAccount.UserConnection, nil
 }
 
 // syncSharedAccountMirrorAmount keeps the partner's 1:1 mirror equal in amount
@@ -706,7 +713,20 @@ func (s *transactionService) rebuildTransactions(
 		}
 
 		isNewInstallment := data.transactions[i].ID == 0
-		if data.scenario.AddedSplit() || (isNewInstallment && len(data.req.SplitSettings) > 0) {
+
+		// A shared-account transaction has no real split settings, so the split
+		// branch below would either skip it or build a wrong (non-inverted) linked
+		// tx. Installments added by the edit (standalone → recurrence, or a higher
+		// installment count) still need the partner's inverted mirror, exactly like
+		// the create path builds one for every installment.
+		isNewSharedAccountInstallment := isNewInstallment && data.sharedAccountConnection != nil
+		if isNewSharedAccountInstallment {
+			if err := s.appendSharedAccountMirror(ctx, data, data.transactions[i], baseAmount, linkedUserRecurrenceByUserID); err != nil {
+				return err
+			}
+		}
+
+		if !isNewSharedAccountInstallment && (data.scenario.AddedSplit() || (isNewInstallment && len(data.req.SplitSettings) > 0)) {
 			for j := range data.req.SplitSettings {
 				splitSetting := data.req.SplitSettings[j]
 				if splitSetting.UserConnection == nil {
@@ -836,6 +856,101 @@ func (s *transactionService) rebuildTransactions(
 		}
 	}
 
+	return nil
+}
+
+// appendSharedAccountMirror adds the partner's 1:1 inverted mirror to an
+// installment that an author-initiated shared-account edit is creating. It
+// mirrors injectLinkedTransactions' shared-account branch in
+// transaction_create.go: same amount, inverted type/operation, on the partner's
+// connection account, honoring the partner's linked-transaction day of month.
+//
+// The mirror joins the partner's recurrence: the one already attached to a
+// sibling installment's mirror (set by handlerRecurrenceUpdate) when there is
+// one, otherwise a single recurrence created once per partner and cached.
+func (s *transactionService) appendSharedAccountMirror(
+	ctx context.Context,
+	data *transactionUpdateData,
+	installment *domain.Transaction,
+	amount int64,
+	recurrenceByUserID map[int]*domain.TransactionRecurrence,
+) error {
+	mirror, err := s.buildSharedAccountMirror(ctx, data, installment, amount, recurrenceByUserID)
+	if err != nil {
+		return err
+	}
+	installment.LinkedTransactions = append(installment.LinkedTransactions, mirror)
+	return nil
+}
+
+func (s *transactionService) buildSharedAccountMirror(
+	ctx context.Context,
+	data *transactionUpdateData,
+	installment *domain.Transaction,
+	amount int64,
+	recurrenceByUserID map[int]*domain.TransactionRecurrence,
+) (domain.Transaction, error) {
+	conn := data.sharedAccountConnection
+
+	mirror := domain.Transaction{
+		ID:                0,
+		InstallmentNumber: installment.InstallmentNumber,
+		Date:              adjustLinkedTransactionDay(installment.Date, conn.ToLinkedTransactionDayOfMonth),
+		Description:       installment.Description,
+		UserID:            conn.ToUserID,
+		OriginalUserID:    &data.userID,
+		Type:              installment.Type.Invert(),
+		OperationType:     installment.OperationType.Invert(),
+		AccountID:         conn.ToAccountID,
+		CategoryID:        nil,
+		Amount:            amount,
+		Tags:              []domain.Tag{},
+	}
+
+	if installment.TransactionRecurrenceID == nil || installment.TransactionRecurrence == nil {
+		return mirror, nil
+	}
+
+	r, ok := recurrenceByUserID[conn.ToUserID]
+	if !ok {
+		r = s.findPartnerMirrorRecurrence(data, conn.ToUserID)
+	}
+	if r == nil {
+		parentR := installment.TransactionRecurrence
+		created, err := s.transactionRecurRepo.Create(ctx, &domain.TransactionRecurrence{
+			UserID:       conn.ToUserID,
+			Type:         parentR.Type,
+			Installments: parentR.Installments,
+		})
+		if err != nil {
+			return domain.Transaction{}, err
+		}
+		r = created
+	}
+	recurrenceByUserID[conn.ToUserID] = r
+
+	mirror.TransactionRecurrenceID = &r.ID
+	mirror.TransactionRecurrence = r
+
+	return mirror, nil
+}
+
+// findPartnerMirrorRecurrence returns the recurrence already attached to the
+// partner's mirror of one of the edit's existing installments, so new mirrors
+// join the same series instead of starting a new one.
+func (s *transactionService) findPartnerMirrorRecurrence(data *transactionUpdateData, partnerUserID int) *domain.TransactionRecurrence {
+	for _, t := range data.transactions {
+		for j := range t.LinkedTransactions {
+			lt := &t.LinkedTransactions[j]
+			if lt.UserID != partnerUserID || lt.TransactionRecurrenceID == nil {
+				continue
+			}
+			if lt.TransactionRecurrence != nil {
+				return lt.TransactionRecurrence
+			}
+			return &domain.TransactionRecurrence{ID: *lt.TransactionRecurrenceID, UserID: partnerUserID}
+		}
+	}
 	return nil
 }
 
