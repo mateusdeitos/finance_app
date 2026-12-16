@@ -29,6 +29,12 @@ type transactionUpdateData struct {
 	// the absent split_settings as a removed split and delete the mirror.
 	isSharedAccountEdit bool
 
+	// sharedAccountConnection is the connection behind the shared account, swapped
+	// so the author is always on the From side, for author-initiated shared-account
+	// edits (nil otherwise). Used to build the partner's inverted mirror for
+	// installments the edit creates.
+	sharedAccountConnection *domain.UserConnection
+
 	// sourceIDs are the source (author) transaction IDs backing the edited tx when
 	// it is a partner's linked transaction (empty otherwise). Computed once in
 	// Update so the linked-propagation helpers don't re-query per installment.

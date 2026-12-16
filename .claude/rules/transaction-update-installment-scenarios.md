@@ -463,3 +463,56 @@ must keep `TransactionRecurrenceID` intact and preserve every
 - Every `installment_number` preserved
 - Installments 1 and 2 keep the original description
 - Installments 3 and 4 adopt the new description
+
+---
+
+## Shared-account transactions (created directly on a connection account)
+
+A shared-account transaction has no split settings — it is a 1:1 inverted mirror
+on the partner's connection account (expense ↔ income, same amount, no
+settlement). Any installment an edit creates must get that mirror too, just like
+the create path builds one for every installment.
+
+---
+
+### InstallmentScenario18 — Standalone → recurrence · shared account · propagation=all
+
+**Pre-conditions**
+- 2 connected users (userA, userB)
+- userA has a standalone expense on the connection account (`conn.FromAccountID`)
+
+**Update request** (sent by userA; no `split_settings`, as the frontend sends it)
+```json
+{
+  "propagation_settings": "all",
+  "recurrence_settings": { "type": "monthly", "current_installment": 1, "total_installments": 2 }
+}
+```
+
+**Expected result**
+- userA has 2 installments on `conn.FromAccountID`, each linked to exactly one mirror
+- userB has 2 mirrors on `conn.ToAccountID`: income/credit, same amount and date, `installment_number` 1 and 2
+- Both mirrors share one partner `TransactionRecurrence` with `Installments` = 2
+- No settlement is created
+
+---
+
+### InstallmentScenario18b — Increase installments · shared account · propagation=all
+
+**Pre-conditions**
+- 2 connected users (userA, userB)
+- userA has an expense with 2 monthly installments on the connection account
+- Target: installment 1
+
+**Update request**
+```json
+{
+  "propagation_settings": "all",
+  "recurrence_settings": { "type": "monthly", "current_installment": 1, "total_installments": 4 }
+}
+```
+
+**Expected result**
+- userA has 4 installments, each linked to exactly one mirror
+- userB has 4 mirrors (`installment_number` 1–4) in the same partner `TransactionRecurrence`, with `Installments` = 4
+- No settlement is created
