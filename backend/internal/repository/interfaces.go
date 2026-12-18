@@ -72,6 +72,24 @@ type AccountRepository interface {
 	// IDs not owned by the user are ignored.
 	Reorder(ctx context.Context, userID int, orderedIDs []int) error
 	Search(ctx context.Context, options domain.AccountSearchOptions) ([]*domain.Account, error)
+	// UpdateType changes the account kind (checking ↔ investment).
+	UpdateType(ctx context.Context, id int, accountType domain.AccountType) error
+}
+
+// InvestmentRepository persists investment assets and the movements that link
+// regular transactions to them. Ownership scoping is the service's job: every
+// asset row carries user_id, and SearchAssets accepts UserIDs.
+type InvestmentRepository interface {
+	CreateAsset(ctx context.Context, asset *domain.InvestmentAsset) (*domain.InvestmentAsset, error)
+	UpdateAsset(ctx context.Context, asset *domain.InvestmentAsset) error
+	DeleteAsset(ctx context.Context, id int) error
+	// SearchAssets returns the matching assets with their Summary populated.
+	SearchAssets(ctx context.Context, options domain.InvestmentAssetSearchOptions) ([]*domain.InvestmentAsset, error)
+	CreateMovement(ctx context.Context, movement *domain.InvestmentMovement) (*domain.InvestmentMovement, error)
+	// SearchMovements returns movements whose backing transaction is not
+	// soft-deleted, newest first, enriched with the transaction's data.
+	SearchMovements(ctx context.Context, options domain.InvestmentMovementSearchOptions) ([]*domain.InvestmentMovement, error)
+	DeleteMovement(ctx context.Context, id int) error
 }
 
 type CategoryRepository interface {
@@ -208,4 +226,5 @@ type Repositories struct {
 	TransactionTemplate   TransactionTemplateRepository
 	Impersonation         ImpersonationRepository
 	MCPAuthorization      MCPAuthorizationRepository
+	Investment            InvestmentRepository
 }

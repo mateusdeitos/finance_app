@@ -39,3 +39,4 @@ export { LoginTestIds } from "./login";
 export { NotificationsTestIds } from "./notifications";
 export { HomeTestIds } from "./home";
 export { AdminTestIds } from "./admin";
+export { InvestmentsTestIds } from "./investments";

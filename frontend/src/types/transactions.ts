@@ -40,6 +40,8 @@ export namespace Transactions {
     id: number;
     user_id: number;
     name: string;
+    /** "checking" (default) or "investment" — see Investments namespace. */
+    type?: "checking" | "investment";
     description?: string;
     initial_balance: number;
     is_active: boolean;

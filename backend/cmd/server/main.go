@@ -99,6 +99,7 @@ func main() {
 		TransactionTemplate:   repository.NewTransactionTemplateRepository(db),
 		Impersonation:         repository.NewImpersonationRepository(db),
 		MCPAuthorization:      repository.NewMCPAuthorizationRepository(db),
+		Investment:            repository.NewInvestmentRepository(db),
 	}
 
 	// Initialize services
@@ -122,6 +123,7 @@ func main() {
 	services.TransactionTemplate = service.NewTransactionTemplateService(repos)
 	services.Impersonation = service.NewImpersonationService(repos, cfg)
 	services.MCPAuthorization = service.NewMCPAuthorizationService(repos, cfg)
+	services.Investment = service.NewInvestmentService(repos, services)
 
 	// Initialize handlers
 	authHandler := handler.NewAuthHandler(services, cfg)
@@ -135,6 +137,7 @@ func main() {
 	pushSubHandler := handler.NewPushSubscriptionHandler(services, cfg.VAPID.PublicKey)
 	notifHandler := handler.NewNotificationHandler(services)
 	templateHandler := handler.NewTransactionTemplateHandler(services)
+	investmentHandler := handler.NewInvestmentHandler(services)
 	impersonationHandler := handler.NewImpersonationHandler(services, cfg)
 	healthHandler := handler.NewHealthHandler(sqlDB)
 
@@ -205,6 +208,7 @@ func main() {
 		pushSub:        pushSubHandler,
 		notification:   notifHandler,
 		template:       templateHandler,
+		investment:     investmentHandler,
 		impersonation:  impersonationHandler,
 	})
 
@@ -249,6 +253,7 @@ type apiHandlers struct {
 	pushSub        *handler.PushSubscriptionHandler
 	notification   *handler.NotificationHandler
 	template       *handler.TransactionTemplateHandler
+	investment     *handler.InvestmentHandler
 	impersonation  *handler.ImpersonationHandler
 }
 
@@ -353,6 +358,18 @@ func registerAPIRoutes(api *echo.Group, services *service.Services, authMiddlewa
 	templates.PATCH("/:id/use", h.template.MarkUsed)
 	templates.PUT("/:id", h.template.Update)
 	templates.DELETE("/:id", h.template.Delete)
+
+	// Investments
+	investments := api.Group("/investments")
+	investments.POST("/accounts", h.investment.CreateAccount)
+	investments.POST("/accounts/:id/convert", h.investment.ConvertAccount)
+	investments.GET("/assets", h.investment.ListAssets)
+	investments.POST("/accounts/:id/assets", h.investment.CreateAsset)
+	investments.PUT("/assets/:id", h.investment.UpdateAsset)
+	investments.DELETE("/assets/:id", h.investment.DeleteAsset)
+	investments.GET("/assets/:id/movements", h.investment.ListMovements)
+	investments.POST("/assets/:id/movements", h.investment.CreateMovement)
+	investments.DELETE("/movements/:id", h.investment.DeleteMovement)
 }
 
 func registerTransactionRoutes(api *echo.Group, h *handler.TransactionHandler) {

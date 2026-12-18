@@ -10,6 +10,8 @@ type Props = {
   onDeactivate?: (a: Transactions.Account) => void
   onActivate?: (a: Transactions.Account) => void
   onDelete?: (a: Transactions.Account) => void
+  onConvertToInvestment?: (a: Transactions.Account) => void
+  onOpenInvestments?: (a: Transactions.Account) => void
   /** When provided, the section renders reorder arrows and reports the new order. */
   onReorder?: (orderedIds: number[]) => void
 }
@@ -22,6 +24,8 @@ export function AccountSection({
   onDeactivate,
   onActivate,
   onDelete,
+  onConvertToInvestment,
+  onOpenInvestments,
   onReorder,
 }: Props) {
   if (accounts.length === 0) return null
@@ -45,6 +49,8 @@ export function AccountSection({
           onDeactivate={onDeactivate}
           onActivate={onActivate}
           onDelete={onDelete}
+          onConvertToInvestment={onConvertToInvestment}
+          onOpenInvestments={onOpenInvestments}
           onMoveUp={onReorder ? () => move(index, -1) : undefined}
           onMoveDown={onReorder ? () => move(index, 1) : undefined}
           canMoveUp={index > 0}

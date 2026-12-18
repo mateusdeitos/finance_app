@@ -2,10 +2,24 @@ package domain
 
 import "time"
 
+// AccountType distinguishes regular (checking/wallet) accounts from investment
+// accounts, which hold assets (ativos) and track their movements.
+type AccountType string
+
+const (
+	AccountTypeChecking   AccountType = "checking"
+	AccountTypeInvestment AccountType = "investment"
+)
+
+func (t AccountType) IsValid() bool {
+	return t == AccountTypeChecking || t == AccountTypeInvestment
+}
+
 type Account struct {
 	ID                    int             `json:"id"`
 	UserID                int             `json:"user_id"`
 	Name                  string          `json:"name"`
+	Type                  AccountType     `json:"type"`
 	Description           *string         `json:"description,omitempty"`
 	InitialBalance        int64           `json:"initial_balance"`
 	IsActive              bool            `json:"is_active"`

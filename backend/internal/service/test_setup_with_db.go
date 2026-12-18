@@ -64,6 +64,7 @@ type ServiceTestWithDBSuite struct {
 	PushSubscriptionRepository      repository.PushSubscriptionRepository
 	NotificationRepository          repository.NotificationRepository
 	TransactionTemplateRepository   repository.TransactionTemplateRepository
+	InvestmentRepository            repository.InvestmentRepository
 }
 
 var initDb sync.Once
@@ -106,6 +107,7 @@ func (suite *ServiceTestWithDBSuite) SetupTest() {
 	suite.PushSubscriptionRepository = repository.NewPushSubscriptionRepository(suite.DB)
 	suite.NotificationRepository = repository.NewNotificationRepository(suite.DB)
 	suite.TransactionTemplateRepository = repository.NewTransactionTemplateRepository(suite.DB)
+	suite.InvestmentRepository = repository.NewInvestmentRepository(suite.DB)
 
 	// Create repositories struct
 	suite.Repos = &repository.Repositories{
@@ -124,6 +126,7 @@ func (suite *ServiceTestWithDBSuite) SetupTest() {
 		PushSubscription:      suite.PushSubscriptionRepository,
 		Notification:          suite.NotificationRepository,
 		TransactionTemplate:   suite.TransactionTemplateRepository,
+		Investment:            suite.InvestmentRepository,
 	}
 
 	// Create test config for AuthService.
@@ -159,6 +162,7 @@ func (suite *ServiceTestWithDBSuite) SetupTest() {
 	suite.Services.PushSubscription = NewPushSubscriptionService(suite.Repos, suite.Config)
 	suite.Services.Notification = NewNotificationService(suite.Repos, suite.Config)
 	suite.Services.TransactionTemplate = NewTransactionTemplateService(suite.Repos)
+	suite.Services.Investment = NewInvestmentService(suite.Repos, suite.Services)
 }
 
 func (suite *ServiceTestWithDBSuite) createTestUser(ctx context.Context) (*domain.User, error) {

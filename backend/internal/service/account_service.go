@@ -46,6 +46,13 @@ func (s *accountService) Create(ctx context.Context, userID int, account *domain
 	account.UserID = userID
 	account.IsActive = true
 
+	if account.Type == "" {
+		account.Type = domain.AccountTypeChecking
+	}
+	if !account.Type.IsValid() {
+		return nil, pkgErrors.ErrAccountInvalidType
+	}
+
 	if account.InitialBalance != 0 {
 		isConn, err := s.isConnectionAccount(ctx, account.ID)
 		if err != nil {
