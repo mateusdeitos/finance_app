@@ -190,6 +190,8 @@ definitions:
     type: object
   domain.ConvertToInvestmentAccountRequest:
     properties:
+      adjust_balance:
+        type: boolean
       assets:
         items:
           $ref: '#/definitions/domain.InvestmentAssetInput'
@@ -1969,8 +1971,11 @@ paths:
     post:
       consumes:
       - application/json
-      description: Turns an existing regular account into an investment account and
-        registers its assets. The account balance is preserved.
+      description: 'Turns an existing regular account into an investment account and
+        registers its assets. The account balance is preserved unless adjust_balance
+        is set: then the difference between the sum of the assets and the current
+        balance is registered as appreciation or depreciation, split across the assets
+        proportionally.'
       parameters:
       - description: Account ID
         in: path

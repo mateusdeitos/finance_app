@@ -160,10 +160,14 @@ type CreateInvestmentAccountRequest struct {
 }
 
 // ConvertToInvestmentAccountRequest turns an existing regular account into an
-// investment account. The account balance is preserved: the informed assets
-// describe how that balance is allocated.
+// investment account. By default the account balance is preserved and the
+// informed assets describe how that balance is allocated. With AdjustBalance
+// the difference between the sum of the assets and the current account
+// balance is registered as appreciation (assets above the balance) or
+// depreciation (assets below it), so both end up matching.
 type ConvertToInvestmentAccountRequest struct {
-	Assets []InvestmentAssetInput `json:"assets"`
+	Assets        []InvestmentAssetInput `json:"assets"`
+	AdjustBalance bool                   `json:"adjust_balance"`
 }
 
 type InvestmentMovement struct {

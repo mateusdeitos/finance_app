@@ -1374,7 +1374,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Turns an existing regular account into an investment account and registers its assets. The account balance is preserved.",
+                "description": "Turns an existing regular account into an investment account and registers its assets. The account balance is preserved unless adjust_balance is set: then the difference between the sum of the assets and the current balance is registered as appreciation or depreciation, split across the assets proportionally.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4425,6 +4425,9 @@ const docTemplate = `{
         "domain.ConvertToInvestmentAccountRequest": {
             "type": "object",
             "properties": {
+                "adjust_balance": {
+                    "type": "boolean"
+                },
                 "assets": {
                     "type": "array",
                     "items": {

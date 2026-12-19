@@ -28,11 +28,11 @@ export async function createInvestmentAccount(
 
 export async function convertToInvestmentAccount(
   accountId: number,
-  assets: Investments.AssetInput[],
+  payload: Investments.ConvertAccountPayload,
 ): Promise<Transactions.Account> {
   const res = await fetch(
     `${apiUrl}/api/investments/accounts/${accountId}/convert`,
-    jsonRequest('POST', { assets }),
+    jsonRequest('POST', payload),
   )
   if (!res.ok) await throwApiError(res, 'Failed to convert account')
   return res.json()

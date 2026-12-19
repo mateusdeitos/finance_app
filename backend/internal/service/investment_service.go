@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
+	"time"
 
 	"github.com/finance_app/backend/internal/domain"
 	"github.com/finance_app/backend/internal/repository"
@@ -86,8 +88,15 @@ func (s *investmentService) CreateAccount(ctx context.Context, userID int, req *
 }
 
 // ConvertAccount turns an existing regular account into an investment account.
-// The account balance is left untouched: the informed assets describe how the
-// money already in the account is allocated.
+// By default the account balance is left untouched: the informed assets
+// describe how the money already in the account is allocated.
+//
+// With req.AdjustBalance the difference between the sum of the assets and the
+// current account balance is registered as appreciation (assets worth more
+// than the balance) or depreciation (assets worth less), split across the
+// assets in proportion to their balances. Each asset is stored with its
+// position before the adjustment, so after it its position is exactly the
+// informed balance and the account balance equals the sum of the assets.
 func (s *investmentService) ConvertAccount(ctx context.Context, userID, accountID int, req *domain.ConvertToInvestmentAccountRequest) (*domain.Account, error) {
 	account, err := s.services.Account.GetByID(ctx, userID, accountID)
 	if err != nil {
@@ -103,21 +112,44 @@ func (s *investmentService) ConvertAccount(ctx context.Context, userID, accountI
 		return nil, err
 	}
 
-	ctx, err = s.dbTransaction.Begin(ctx)
+	adjustments := make([]int64, len(req.Assets))
+	if req.AdjustBalance {
+		balance, err := s.currentAccountBalance(ctx, userID, accountID)
+		if err != nil {
+			return nil, err
+		}
+		adjustments = splitAdjustment(sumAssetBalances(req.Assets)-balance, req.Assets)
+	}
+
+	// txCtx carries the DB transaction; the adjustment movements are created
+	// after the commit with the original ctx, since TransactionService.Create
+	// opens its own DB transaction and a committed *gorm.DB cannot be reused.
+	txCtx, err := s.dbTransaction.Begin(ctx)
 	if err != nil {
 		return nil, pkgErrors.Internal("failed to begin transaction", err)
 	}
-	defer s.dbTransaction.Rollback(ctx) //nolint:errcheck // no-op after commit
+	defer s.dbTransaction.Rollback(txCtx) //nolint:errcheck // no-op after commit
 
-	if err := s.accountRepo.UpdateType(ctx, accountID, domain.AccountTypeInvestment); err != nil {
+	if err := s.accountRepo.UpdateType(txCtx, accountID, domain.AccountTypeInvestment); err != nil {
 		return nil, pkgErrors.Internal("failed to update account type", err)
 	}
-	if err := s.createAssets(ctx, userID, accountID, req.Assets); err != nil {
-		return nil, err
+	assets := make([]*domain.InvestmentAsset, 0, len(req.Assets))
+	for i, input := range req.Assets {
+		input.CurrentBalance -= adjustments[i]
+		created, err := s.createAsset(txCtx, userID, accountID, input)
+		if err != nil {
+			return nil, err
+		}
+		assets = append(assets, created)
 	}
 
-	if err := s.dbTransaction.Commit(ctx); err != nil {
+	if err := s.dbTransaction.Commit(txCtx); err != nil {
 		return nil, pkgErrors.Internal("failed to commit transaction", err)
+	}
+
+	if err := s.registerBalanceAdjustments(ctx, userID, assets, adjustments); err != nil {
+		s.undoConversion(ctx, userID, accountID, assets)
+		return nil, err
 	}
 
 	account.Type = domain.AccountTypeInvestment
@@ -243,6 +275,12 @@ func (s *investmentService) CreateMovement(ctx context.Context, userID, assetID 
 	if err != nil {
 		return nil, err
 	}
+	return s.createMovement(ctx, userID, asset, req)
+}
+
+// createMovement registers a movement on an asset already loaded and scoped
+// to the caller: it creates the backing transaction and links it.
+func (s *investmentService) createMovement(ctx context.Context, userID int, asset *domain.InvestmentAsset, req *domain.CreateInvestmentMovementRequest) (*domain.InvestmentMovement, error) {
 	if !req.Kind.IsValid() {
 		return nil, pkgErrors.ErrInvestmentInvalidMovementKind
 	}
@@ -399,6 +437,66 @@ func (s *investmentService) createAsset(ctx context.Context, userID, accountID i
 	return created, nil
 }
 
+// currentAccountBalance returns the account balance as shown in the app: the
+// accumulated balance up to the current month, settlements excluded.
+func (s *investmentService) currentAccountBalance(ctx context.Context, userID, accountID int) (int64, error) {
+	now := time.Now().UTC()
+	result, err := s.services.Transaction.GetBalance(ctx, userID, domain.Period{Month: int(now.Month()), Year: now.Year()}, domain.BalanceFilter{
+		AccountIDs:      []int{accountID},
+		Accumulated:     true,
+		HideSettlements: true,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return result.Balance, nil
+}
+
+// registerBalanceAdjustments creates, dated today, one appreciation (positive
+// adjustment) or depreciation (negative adjustment) per asset. On failure the
+// movements already created are deleted.
+func (s *investmentService) registerBalanceAdjustments(ctx context.Context, userID int, assets []*domain.InvestmentAsset, adjustments []int64) error {
+	now := time.Now().UTC()
+	date := domain.Date{Time: time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)}
+
+	created := make([]*domain.InvestmentMovement, 0, len(assets))
+	for i, asset := range assets {
+		adjustment := adjustments[i]
+		if adjustment == 0 {
+			continue
+		}
+		kind := domain.InvestmentMovementKindAppreciation
+		if adjustment < 0 {
+			kind = domain.InvestmentMovementKindDepreciation
+			adjustment = -adjustment
+		}
+		movement, err := s.createMovement(ctx, userID, asset, &domain.CreateInvestmentMovementRequest{
+			Kind:        kind,
+			Amount:      adjustment,
+			Date:        date,
+			Description: fmt.Sprintf("Ajuste de saldo - %s", asset.Name),
+		})
+		if err != nil {
+			for _, m := range created {
+				_ = s.DeleteMovement(ctx, userID, m.ID)
+			}
+			return err
+		}
+		created = append(created, movement)
+	}
+	return nil
+}
+
+// undoConversion is the best-effort compensation when a conversion fails
+// after its DB transaction was committed: it removes the created assets and
+// restores the account to a regular one.
+func (s *investmentService) undoConversion(ctx context.Context, userID, accountID int, assets []*domain.InvestmentAsset) {
+	for _, asset := range assets {
+		_ = s.investmentRepo.DeleteAsset(ctx, asset.ID)
+	}
+	_ = s.accountRepo.UpdateType(ctx, accountID, domain.AccountTypeChecking)
+}
+
 // resolveCategory validates the requested category or falls back to the
 // user's root "Investimentos" category, creating it when missing.
 func (s *investmentService) resolveCategory(ctx context.Context, userID int, categoryID *int) (int, error) {
@@ -478,4 +576,45 @@ func defaultMovementDescription(kind domain.InvestmentMovementKind, assetName st
 		domain.InvestmentMovementKindDividend:     "Dividendos",
 	}
 	return fmt.Sprintf("%s - %s", labels[kind], assetName)
+}
+
+func sumAssetBalances(inputs []domain.InvestmentAssetInput) int64 {
+	var total int64
+	for _, in := range inputs {
+		total += in.CurrentBalance
+	}
+	return total
+}
+
+// splitAdjustment distributes diff across the assets in proportion to their
+// balances. Every share has the sign of diff; the rounding remainder goes to
+// the largest asset (to the first one when all balances are zero), so the
+// shares always add up to diff. big.Int avoids overflowing diff × balance.
+func splitAdjustment(diff int64, inputs []domain.InvestmentAssetInput) []int64 {
+	shares := make([]int64, len(inputs))
+	if diff == 0 || len(inputs) == 0 {
+		return shares
+	}
+
+	total := sumAssetBalances(inputs)
+	largest := 0
+	for i, in := range inputs {
+		if in.CurrentBalance > inputs[largest].CurrentBalance {
+			largest = i
+		}
+	}
+	if total == 0 {
+		shares[largest] = diff
+		return shares
+	}
+
+	var allocated int64
+	bigDiff, bigTotal := big.NewInt(diff), big.NewInt(total)
+	for i, in := range inputs {
+		share := new(big.Int).Mul(bigDiff, big.NewInt(in.CurrentBalance))
+		shares[i] = share.Quo(share, bigTotal).Int64()
+		allocated += shares[i]
+	}
+	shares[largest] += diff - allocated
+	return shares
 }

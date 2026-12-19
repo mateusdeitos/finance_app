@@ -6,6 +6,7 @@ import {
   NumberField,
   SegmentedField,
   SelectField,
+  SwitchField,
   TextField,
 } from '../helpers/formFields'
 
@@ -88,6 +89,10 @@ export class InvestmentsPage {
     const drawer = this.page.getByTestId(InvestmentsTestIds.ConvertDrawer)
     await expect(drawer).toBeVisible()
     return drawer
+  }
+
+  async setAdjustBalance(drawer: Locator, on: boolean) {
+    await new SwitchField(drawer, InvestmentsTestIds.SwitchAdjustBalance).set(on)
   }
 
   async confirmConvert(drawer: Locator) {

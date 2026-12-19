@@ -26,6 +26,10 @@ export const InvestmentsTestIds = {
   BtnOpenInvestments: 'btn_account_open_investments',
   ConvertDrawer: 'drawer_convert_investment',
   BtnConfirmConvert: 'btn_confirm_convert_investment',
+  ConvertAccountBalance: 'text_convert_account_balance',
+  ConvertAssetsTotal: 'text_convert_assets_total',
+  ConvertDifference: 'text_convert_difference',
+  SwitchAdjustBalance: 'switch_convert_adjust_balance',
 
   // Investments page
   Page: 'page_investments',

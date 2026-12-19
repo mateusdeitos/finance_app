@@ -73,6 +73,12 @@ export namespace Investments {
     assets: AssetInput[];
   }
 
+  export interface ConvertAccountPayload {
+    assets: AssetInput[];
+    /** Registers the difference between the assets and the account balance as appreciation/depreciation. */
+    adjust_balance: boolean;
+  }
+
   export interface Movement {
     id: number;
     asset_id: number;

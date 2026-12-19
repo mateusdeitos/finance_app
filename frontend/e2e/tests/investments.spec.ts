@@ -94,6 +94,32 @@ test.describe("Investment accounts", () => {
     await page.close();
   });
 
+  test("converts an account registering the difference as appreciation", async ({ browser }) => {
+    const token = await getAuthTokenForUser(uniqueEmail("convert-adjust"));
+    const name = `Corretora ${Date.now()}`;
+    const existing = await createAccount(token, name, 50000);
+    const page = await openAuthedPage(browser, token);
+    const investments = new InvestmentsPage(page);
+
+    const drawer = await investments.openConvertDrawer(name);
+    await investments.fillAsset(drawer, 0, { name: "PETR4", type: "acao", balanceCents: 60000, quantity: 10 });
+    await expect(drawer.getByTestId(InvestmentsTestIds.ConvertAccountBalance)).toContainText("500,00");
+    await expect(drawer.getByTestId(InvestmentsTestIds.ConvertAssetsTotal)).toContainText("600,00");
+    await expect(drawer.getByTestId(InvestmentsTestIds.ConvertDifference)).toContainText("100,00");
+    await investments.setAdjustBalance(drawer, true);
+    await investments.confirmConvert(drawer);
+
+    await expect(page).toHaveURL(/\/investments/);
+    const [asset] = await listAssets(token);
+    expect(asset.initial_balance).toBe(50000);
+    expect(asset.summary?.appreciation).toBe(10000);
+    expect(asset.summary?.current_balance).toBe(60000);
+    await expect(page.getByTestId(InvestmentsTestIds.AccountCash(existing.id))).toContainText("0,00");
+    await expect(page.getByTestId(InvestmentsTestIds.AccountCash(existing.id))).not.toContainText("100,00");
+
+    await page.close();
+  });
+
   test("registers contribution, appreciation and dividends, and deletes a movement", async ({ browser }) => {
     const token = await getAuthTokenForUser(uniqueEmail("movements"));
     const checking = await createAccount(token, `Conta corrente ${Date.now()}`);

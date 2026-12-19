@@ -3,16 +3,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { ResponsiveDrawer } from '@/components/ResponsiveDrawer'
 import { useDrawerContext } from '@/utils/renderDrawer'
-import { useAccounts } from '@/hooks/useAccounts'
-import { useInvestmentAssets } from '@/hooks/useInvestmentAssets'
+import { useInvalidateInvestmentData } from '@/hooks/useInvalidateInvestmentData'
 import { useConvertToInvestmentAccount } from '@/hooks/useConvertToInvestmentAccount'
 import { AssetListFields } from './AssetListFields'
-import { assetListSchema, emptyAsset, toAssetInput } from './assetSchema'
+import { ConvertBalanceComparison } from './ConvertBalanceComparison'
+import { convertSchema, emptyAsset, toAssetInput, type ConvertFormValues } from './assetSchema'
 import { Transactions } from '@/types/transactions'
 import { InvestmentsTestIds } from '@/testIds'
-import type { z } from 'zod'
-
-type FormValues = z.infer<typeof assetListSchema>
 
 interface Props {
   account: Transactions.Account
@@ -21,21 +18,20 @@ interface Props {
 /** Migrates an existing account to the investment type, asking for its assets. */
 export function ConvertToInvestmentDrawer({ account }: Props) {
   const { opened, close, reject } = useDrawerContext<Transactions.Account>()
-  const { invalidate: invalidateAccounts } = useAccounts()
-  const { invalidate: invalidateAssets } = useInvestmentAssets()
+  const invalidateInvestmentData = useInvalidateInvestmentData()
   const { mutation } = useConvertToInvestmentAccount()
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(assetListSchema),
-    defaultValues: { assets: [emptyAsset()] },
+  const form = useForm<ConvertFormValues>({
+    resolver: zodResolver(convertSchema),
+    defaultValues: { assets: [emptyAsset()], adjust_balance: false },
   })
 
   const submit = form.handleSubmit((values) =>
     mutation.mutate(
-      { accountId: account.id, assets: values.assets.map(toAssetInput) },
+      { accountId: account.id, assets: values.assets.map(toAssetInput), adjust_balance: values.adjust_balance },
       {
         onSuccess: async (converted) => {
-          await Promise.all([invalidateAccounts(), invalidateAssets()])
+          await invalidateInvestmentData()
           close(converted)
         },
       },
@@ -58,10 +54,12 @@ export function ConvertToInvestmentDrawer({ account }: Props) {
               </Alert>
             )}
             <Text size="sm" c="dimmed">
-              Informe os ativos que estão nesta conta. O saldo da conta e as transações existentes não
-              mudam: os ativos indicam como esse saldo está aplicado.
+              Informe os ativos que estão nesta conta. As transações existentes não mudam: os ativos
+              indicam como o saldo está aplicado. Se a soma dos ativos for diferente do saldo, você pode
+              lançar a diferença como valorização ou desvalorização.
             </Text>
             <AssetListFields />
+            <ConvertBalanceComparison accountId={account.id} />
             <Group justify="flex-end">
               <Button type="submit" loading={mutation.isPending} data-testid={InvestmentsTestIds.BtnConfirmConvert}>
                 Converter

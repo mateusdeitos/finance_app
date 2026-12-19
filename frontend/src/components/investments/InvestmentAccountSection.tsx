@@ -1,7 +1,7 @@
 import { Button, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { IconPlus } from '@tabler/icons-react'
 import { AccountAvatar } from '@/components/AccountAvatar'
-import { useBalance } from '@/hooks/useBalance'
+import { useAccountCurrentBalance } from '@/hooks/useAccountCurrentBalance'
 import { useInvestmentAssets } from '@/hooks/useInvestmentAssets'
 import { Transactions } from '@/types/transactions'
 import { Investments } from '@/types/investments'
@@ -25,12 +25,8 @@ function positionOf(asset: Investments.Asset): number {
  * asset cards.
  */
 export function InvestmentAccountSection({ account, onNewAsset, onAssetAction }: Props) {
-  const now = new Date()
   const { query: assetsQuery } = useInvestmentAssets((assets) => assets.filter((a) => a.account_id === account.id))
-  const { query: balanceQuery } = useBalance(
-    { month: now.getMonth() + 1, year: now.getFullYear(), accumulated: true, accountIds: [account.id], hideSettlements: true },
-    (r) => r.balance,
-  )
+  const { query: balanceQuery } = useAccountCurrentBalance(account.id)
 
   const assets = assetsQuery.data ?? []
   const invested = assets.reduce((sum, a) => sum + positionOf(a), 0)

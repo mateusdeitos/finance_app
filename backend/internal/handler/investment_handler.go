@@ -68,7 +68,7 @@ func (h *InvestmentHandler) CreateAccount(c echo.Context) error {
 
 // ConvertAccount godoc
 // @Summary      Convert account to investment
-// @Description  Turns an existing regular account into an investment account and registers its assets. The account balance is preserved.
+// @Description  Turns an existing regular account into an investment account and registers its assets. The account balance is preserved unless adjust_balance is set: then the difference between the sum of the assets and the current balance is registered as appreciation or depreciation, split across the assets proportionally.
 // @Tags         investments
 // @Accept       json
 // @Produce      json

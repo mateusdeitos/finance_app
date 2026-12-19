@@ -8,8 +8,8 @@ interface Options {
 
 export function useConvertToInvestmentAccount({ onSuccess }: Options = {}) {
   const mutation = useMutation({
-    mutationFn: ({ accountId, assets }: { accountId: number; assets: Investments.AssetInput[] }) =>
-      convertToInvestmentAccount(accountId, assets),
+    mutationFn: ({ accountId, ...payload }: { accountId: number } & Investments.ConvertAccountPayload) =>
+      convertToInvestmentAccount(accountId, payload),
     onSuccess,
   })
   return { mutation }

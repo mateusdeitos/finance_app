@@ -159,6 +159,110 @@ func (s *InvestmentServiceWithDBSuite) TestConvertAccount_PreservesBalance() {
 	s.ErrorIs(err, pkgErrors.ErrInvestmentAccountAlreadyInvestment)
 }
 
+// accountWithIncome creates a regular account whose balance is amount.
+func (s *InvestmentServiceWithDBSuite) accountWithIncome(ctx context.Context, amount int64) (*domain.User, *domain.Account) {
+	user, err := s.createTestUser(ctx)
+	s.Require().NoError(err)
+	account, err := s.createTestAccount(ctx, user)
+	s.Require().NoError(err)
+	category, err := s.createTestCategory(ctx, user)
+	s.Require().NoError(err)
+	_, err = s.Services.Transaction.Create(ctx, user.ID, &domain.TransactionCreateRequest{
+		TransactionType: domain.TransactionTypeIncome,
+		AccountID:       account.ID,
+		CategoryID:      category.ID,
+		Amount:          amount,
+		Date:            today(),
+		Description:     "saldo antigo",
+	})
+	s.Require().NoError(err)
+	s.Require().Equal(amount, s.accumulatedBalance(ctx, user.ID, account.ID))
+	return user, account
+}
+
+func (s *InvestmentServiceWithDBSuite) convertedAssets(ctx context.Context, userID, accountID int) map[string]*domain.InvestmentAsset {
+	assets, err := s.Services.Investment.ListAssets(ctx, userID, lo.ToPtr(accountID))
+	s.Require().NoError(err)
+	return lo.KeyBy(assets, func(a *domain.InvestmentAsset) string { return a.Name })
+}
+
+func (s *InvestmentServiceWithDBSuite) TestConvertAccount_AdjustBalance_AppreciationWhenAssetsAboveBalance() {
+	ctx := context.Background()
+	user, account := s.accountWithIncome(ctx, 80_000)
+
+	_, err := s.Services.Investment.ConvertAccount(ctx, user.ID, account.ID, &domain.ConvertToInvestmentAccountRequest{
+		Assets:        []domain.InvestmentAssetInput{cdbInput("CDB A", 60_000), cdbInput("CDB B", 40_000)},
+		AdjustBalance: true,
+	})
+	s.Require().NoError(err)
+
+	// R$ 200 difference split 60/40 between the assets.
+	s.Equal(int64(100_000), s.accumulatedBalance(ctx, user.ID, account.ID))
+	assets := s.convertedAssets(ctx, user.ID, account.ID)
+	s.Require().Len(assets, 2)
+	for name, expected := range map[string]struct{ initial, appreciation, position int64 }{
+		"CDB A": {48_000, 12_000, 60_000},
+		"CDB B": {32_000, 8_000, 40_000},
+	} {
+		a := assets[name]
+		s.Require().NotNil(a, name)
+		s.Equal(expected.initial, a.InitialBalance, name)
+		s.Equal(expected.appreciation, a.Summary.Appreciation, name)
+		s.Equal(int64(0), a.Summary.Depreciation, name)
+		s.Equal(expected.position, a.Summary.CurrentBalance, name)
+
+		movements, err := s.Services.Investment.ListMovements(ctx, user.ID, a.ID)
+		s.Require().NoError(err)
+		s.Require().Len(movements, 1, name)
+		s.Equal(domain.InvestmentMovementKindAppreciation, movements[0].Kind)
+		s.Equal("Ajuste de saldo - "+name, movements[0].Description)
+	}
+}
+
+func (s *InvestmentServiceWithDBSuite) TestConvertAccount_AdjustBalance_DepreciationWhenAssetsBelowBalance() {
+	ctx := context.Background()
+	user, account := s.accountWithIncome(ctx, 80_000)
+
+	_, err := s.Services.Investment.ConvertAccount(ctx, user.ID, account.ID, &domain.ConvertToInvestmentAccountRequest{
+		Assets:        []domain.InvestmentAssetInput{cdbInput("CDB A", 30_000), cdbInput("CDB B", 20_000)},
+		AdjustBalance: true,
+	})
+	s.Require().NoError(err)
+
+	s.Equal(int64(50_000), s.accumulatedBalance(ctx, user.ID, account.ID))
+	assets := s.convertedAssets(ctx, user.ID, account.ID)
+	for name, expected := range map[string]struct{ initial, depreciation, position int64 }{
+		"CDB A": {48_000, 18_000, 30_000},
+		"CDB B": {32_000, 12_000, 20_000},
+	} {
+		a := assets[name]
+		s.Require().NotNil(a, name)
+		s.Equal(expected.initial, a.InitialBalance, name)
+		s.Equal(expected.depreciation, a.Summary.Depreciation, name)
+		s.Equal(int64(0), a.Summary.Appreciation, name)
+		s.Equal(expected.position, a.Summary.CurrentBalance, name)
+	}
+}
+
+func (s *InvestmentServiceWithDBSuite) TestConvertAccount_AdjustBalance_NoMovementWhenBalancesMatch() {
+	ctx := context.Background()
+	user, account := s.accountWithIncome(ctx, 80_000)
+
+	_, err := s.Services.Investment.ConvertAccount(ctx, user.ID, account.ID, &domain.ConvertToInvestmentAccountRequest{
+		Assets:        []domain.InvestmentAssetInput{cdbInput("CDB", 80_000)},
+		AdjustBalance: true,
+	})
+	s.Require().NoError(err)
+
+	s.Equal(int64(80_000), s.accumulatedBalance(ctx, user.ID, account.ID))
+	asset := s.convertedAssets(ctx, user.ID, account.ID)["CDB"]
+	s.Require().NotNil(asset)
+	s.Equal(int64(80_000), asset.InitialBalance)
+	movements, err := s.Services.Investment.ListMovements(ctx, user.ID, asset.ID)
+	s.Require().NoError(err)
+	s.Empty(movements)
+}
+
 func (s *InvestmentServiceWithDBSuite) TestConvertAccount_RejectsConnectionAccount() {
 	ctx := context.Background()
 	user1, err := s.createTestUser(ctx)

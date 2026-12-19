@@ -44,3 +44,10 @@ export function toAssetInput(values: AssetFormValues): Investments.AssetInput {
 export const assetListSchema = z.object({
   assets: z.array(assetSchema).min(1, 'Informe ao menos um ativo'),
 })
+
+/** Form shape for converting an existing account into an investment account. */
+export const convertSchema = assetListSchema.extend({
+  adjust_balance: z.boolean(),
+})
+
+export type ConvertFormValues = z.infer<typeof convertSchema>
