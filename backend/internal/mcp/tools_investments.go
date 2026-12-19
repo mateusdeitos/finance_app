@@ -13,11 +13,11 @@ import (
 // transaction tools.
 
 type investmentAssetInput struct {
-	Name                string                     `json:"name"                    jsonschema:"Asset name, e.g. PETR4 or CDB Banco X 110% CDI"`
-	AssetType           domain.InvestmentAssetType `json:"asset_type"              jsonschema:"Asset type: cdb, lci, lca, tesouro_direto, acao, fii, etf, bdr, fundo, debenture, cri_cra, poupanca, previdencia, cripto or outro"`
-	Broker              *string                    `json:"broker,omitempty"        jsonschema:"Broker name (free text), e.g. XP Investimentos"`
-	CurrentBalanceCents int64                      `json:"current_balance_cents"   jsonschema:"Current balance of the asset, in cents"`
-	Quantity            float64                    `json:"quantity,omitempty"      jsonschema:"Quantity held (shares, quotas…)"`
+	Name                string                     `json:"name"                  jsonschema:"Asset name, e.g. PETR4 or CDB Banco X 110% CDI"`
+	AssetType           domain.InvestmentAssetType `json:"asset_type"            jsonschema:"Asset type: cdb, lci, lca, tesouro_direto, acao, fii, etf, bdr, fundo, debenture, cri_cra, poupanca, previdencia, cripto or outro"`
+	Broker              *string                    `json:"broker,omitempty"      jsonschema:"Broker name (free text), e.g. XP Investimentos"`
+	CurrentBalanceCents int64                      `json:"current_balance_cents" jsonschema:"Current balance of the asset, in cents"`
+	Quantity            float64                    `json:"quantity,omitempty"    jsonschema:"Quantity held (shares, quotas…)"`
 }
 
 func (in investmentAssetInput) toDomain() domain.InvestmentAssetInput {
@@ -94,7 +94,7 @@ func (s *Server) listInvestmentMovements(ctx context.Context, _ *mcp.CallToolReq
 type createInvestmentAccountInput struct {
 	Name        string                 `json:"name"`
 	Description *string                `json:"description,omitempty"`
-	Assets      []investmentAssetInput `json:"assets" jsonschema:"At least one asset; the account's initial balance is the sum of their balances"`
+	Assets      []investmentAssetInput `json:"assets"                jsonschema:"At least one asset; the account's initial balance is the sum of their balances"`
 }
 
 func (s *Server) createInvestmentAccount(ctx context.Context, _ *mcp.CallToolRequest, in createInvestmentAccountInput) (*mcp.CallToolResult, map[string]any, error) {
@@ -208,7 +208,8 @@ func (s *Server) deleteInvestmentAsset(ctx context.Context, _ *mcp.CallToolReque
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.services.Investment.DeleteAsset(ctx, id, in.AssetID); err != nil {
+	err = s.services.Investment.DeleteAsset(ctx, id, in.AssetID)
+	if err != nil {
 		return nil, nil, err
 	}
 	return nil, map[string]any{"asset_id": in.AssetID, "deleted": true}, nil
@@ -276,7 +277,8 @@ func (s *Server) deleteInvestmentMovement(ctx context.Context, _ *mcp.CallToolRe
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.services.Investment.DeleteMovement(ctx, id, in.MovementID); err != nil {
+	err = s.services.Investment.DeleteMovement(ctx, id, in.MovementID)
+	if err != nil {
 		return nil, nil, err
 	}
 	return nil, map[string]any{"movement_id": in.MovementID, "deleted": true}, nil

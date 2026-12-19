@@ -23,6 +23,7 @@ func NewInvestmentHandler(services *service.Services) *InvestmentHandler {
 // investment account.
 type CreateInvestmentAssetRequest struct {
 	domain.InvestmentAssetInput
+
 	// AddToAccountBalance adds the asset's current balance to the account
 	// balance. Leave false when the asset was bought with money already in the
 	// account.

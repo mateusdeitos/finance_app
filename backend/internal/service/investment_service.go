@@ -61,7 +61,7 @@ func (s *investmentService) CreateAccount(ctx context.Context, userID int, req *
 	if err != nil {
 		return nil, pkgErrors.Internal("failed to begin transaction", err)
 	}
-	defer s.dbTransaction.Rollback(ctx) //nolint:errcheck // no-op after commit
+	defer s.dbTransaction.Rollback(ctx)
 
 	account, err := s.accountRepo.Create(ctx, &domain.Account{
 		UserID:                userID,
@@ -128,9 +128,9 @@ func (s *investmentService) ConvertAccount(ctx context.Context, userID, accountI
 	if err != nil {
 		return nil, pkgErrors.Internal("failed to begin transaction", err)
 	}
-	defer s.dbTransaction.Rollback(txCtx) //nolint:errcheck // no-op after commit
+	defer s.dbTransaction.Rollback(txCtx)
 
-	if err := s.accountRepo.UpdateType(txCtx, accountID, domain.AccountTypeInvestment); err != nil {
+	if err := s.investmentRepo.SetAccountType(txCtx, accountID, domain.AccountTypeInvestment); err != nil {
 		return nil, pkgErrors.Internal("failed to update account type", err)
 	}
 	assets := make([]*domain.InvestmentAsset, 0, len(req.Assets))
@@ -191,7 +191,7 @@ func (s *investmentService) CreateAsset(ctx context.Context, userID, accountID i
 	if err != nil {
 		return nil, pkgErrors.Internal("failed to begin transaction", err)
 	}
-	defer s.dbTransaction.Rollback(txCtx) //nolint:errcheck // no-op after commit
+	defer s.dbTransaction.Rollback(txCtx)
 
 	created, err := s.createAsset(txCtx, userID, accountID, input)
 	if err != nil {
@@ -474,7 +474,7 @@ func (s *investmentService) registerBalanceAdjustments(ctx context.Context, user
 			Kind:        kind,
 			Amount:      adjustment,
 			Date:        date,
-			Description: fmt.Sprintf("Ajuste de saldo - %s", asset.Name),
+			Description: "Ajuste de saldo - " + asset.Name,
 		})
 		if err != nil {
 			for _, m := range created {
@@ -494,7 +494,7 @@ func (s *investmentService) undoConversion(ctx context.Context, userID, accountI
 	for _, asset := range assets {
 		_ = s.investmentRepo.DeleteAsset(ctx, asset.ID)
 	}
-	_ = s.accountRepo.UpdateType(ctx, accountID, domain.AccountTypeChecking)
+	_ = s.investmentRepo.SetAccountType(ctx, accountID, domain.AccountTypeChecking)
 }
 
 // resolveCategory validates the requested category or falls back to the

@@ -109,7 +109,7 @@ func (s *Server) protocolServer() *mcp.Server {
 	}, s.deleteInvestmentAsset)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "finance_create_investment_movement",
-		Description: "Registra aporte, resgate, valorização, desvalorização ou dividendos de um ativo, criando a transação correspondente.",
+		Description: "Registra aporte, resgate, valorização, desvalorização ou dividendos de um ativo, gerando a transação vinculada.",
 		Annotations: write,
 	}, s.createInvestmentMovement)
 	mcp.AddTool(server, &mcp.Tool{

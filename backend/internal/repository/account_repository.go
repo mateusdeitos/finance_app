@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/finance_app/backend/internal/domain"
 	"github.com/finance_app/backend/internal/entity"
@@ -90,13 +89,6 @@ func (r *accountRepository) Activate(ctx context.Context, id int) error {
 		Model(&entity.Account{}).
 		Where("id = ?", id).
 		Updates(map[string]any{"is_active": true}).Error
-}
-
-func (r *accountRepository) UpdateType(ctx context.Context, id int, accountType domain.AccountType) error {
-	return GetTxFromContext(ctx, r.db).
-		Model(&entity.Account{}).
-		Where("id = ?", id).
-		Updates(map[string]any{"account_type": string(accountType), "updated_at": time.Now()}).Error
 }
 
 func (r *accountRepository) Reorder(ctx context.Context, userID int, orderedIDs []int) error {

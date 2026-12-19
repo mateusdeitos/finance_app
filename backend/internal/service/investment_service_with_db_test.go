@@ -108,8 +108,8 @@ func (s *InvestmentServiceWithDBSuite) TestCreateAccount_Validation() {
 		Assets: []domain.InvestmentAssetInput{{Name: "", AssetType: "nope", CurrentBalance: -1}},
 	})
 	s.Require().Error(err)
-	httpErr, ok := pkgErrors.ToHTTPError(err).(*pkgErrors.TaggedHTTPError)
-	s.Require().True(ok)
+	var httpErr *pkgErrors.TaggedHTTPError
+	s.Require().ErrorAs(pkgErrors.ToHTTPError(err), &httpErr)
 	s.Contains(httpErr.Tags, string(pkgErrors.ErrorTagInvestmentAssetNameRequired))
 	s.Contains(httpErr.Tags, string(pkgErrors.ErrorTagInvestmentInvalidAssetType))
 	s.Contains(httpErr.Tags, string(pkgErrors.ErrorTagInvestmentNegativeBalance))

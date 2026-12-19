@@ -228,3 +228,10 @@ func (r *investmentRepository) SearchMovements(ctx context.Context, options doma
 func (r *investmentRepository) DeleteMovement(ctx context.Context, id int) error {
 	return GetTxFromContext(ctx, r.db).Delete(&entity.InvestmentMovement{}, id).Error
 }
+
+func (r *investmentRepository) SetAccountType(ctx context.Context, accountID int, accountType domain.AccountType) error {
+	return GetTxFromContext(ctx, r.db).
+		Model(&entity.Account{}).
+		Where("id = ?", accountID).
+		Updates(map[string]any{"account_type": string(accountType), "updated_at": time.Now()}).Error
+}

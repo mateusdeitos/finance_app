@@ -352,6 +352,54 @@ func (_c *MockInvestmentRepository_SearchMovements_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// SetAccountType provides a mock function with given fields: ctx, accountID, accountType
+func (_m *MockInvestmentRepository) SetAccountType(ctx context.Context, accountID int, accountType domain.AccountType) error {
+	ret := _m.Called(ctx, accountID, accountType)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetAccountType")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, domain.AccountType) error); ok {
+		r0 = rf(ctx, accountID, accountType)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// MockInvestmentRepository_SetAccountType_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetAccountType'
+type MockInvestmentRepository_SetAccountType_Call struct {
+	*mock.Call
+}
+
+// SetAccountType is a helper method to define mock.On call
+//   - ctx context.Context
+//   - accountID int
+//   - accountType domain.AccountType
+func (_e *MockInvestmentRepository_Expecter) SetAccountType(ctx interface{}, accountID interface{}, accountType interface{}) *MockInvestmentRepository_SetAccountType_Call {
+	return &MockInvestmentRepository_SetAccountType_Call{Call: _e.mock.On("SetAccountType", ctx, accountID, accountType)}
+}
+
+func (_c *MockInvestmentRepository_SetAccountType_Call) Run(run func(ctx context.Context, accountID int, accountType domain.AccountType)) *MockInvestmentRepository_SetAccountType_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(int), args[2].(domain.AccountType))
+	})
+	return _c
+}
+
+func (_c *MockInvestmentRepository_SetAccountType_Call) Return(_a0 error) *MockInvestmentRepository_SetAccountType_Call {
+	_c.Call.Return(_a0)
+	return _c
+}
+
+func (_c *MockInvestmentRepository_SetAccountType_Call) RunAndReturn(run func(context.Context, int, domain.AccountType) error) *MockInvestmentRepository_SetAccountType_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateAsset provides a mock function with given fields: ctx, asset
 func (_m *MockInvestmentRepository) UpdateAsset(ctx context.Context, asset *domain.InvestmentAsset) error {
 	ret := _m.Called(ctx, asset)

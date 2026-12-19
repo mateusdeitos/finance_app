@@ -14,6 +14,9 @@ output:
 linters:
   default: all
   settings:
+    misspell:
+      ignore-rules:
+        - dividendos         # pt-BR user-facing text (investment dividends), not a misspelling
     cyclop:
       max-complexity: 49     # Default 10, raised to accommodate existing code (max seen: 48)
     funlen:

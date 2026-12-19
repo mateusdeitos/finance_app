@@ -88,6 +88,8 @@ func (k InvestmentMovementKind) TransactionType() TransactionType {
 		return TransactionTypeTransfer
 	case InvestmentMovementKindDepreciation:
 		return TransactionTypeExpense
+	case InvestmentMovementKindAppreciation, InvestmentMovementKindDividend:
+		return TransactionTypeIncome
 	default:
 		return TransactionTypeIncome
 	}

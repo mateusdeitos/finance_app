@@ -72,8 +72,6 @@ type AccountRepository interface {
 	// IDs not owned by the user are ignored.
 	Reorder(ctx context.Context, userID int, orderedIDs []int) error
 	Search(ctx context.Context, options domain.AccountSearchOptions) ([]*domain.Account, error)
-	// UpdateType changes the account kind (checking ↔ investment).
-	UpdateType(ctx context.Context, id int, accountType domain.AccountType) error
 }
 
 // InvestmentRepository persists investment assets and the movements that link
@@ -90,6 +88,11 @@ type InvestmentRepository interface {
 	// soft-deleted, newest first, enriched with the transaction's data.
 	SearchMovements(ctx context.Context, options domain.InvestmentMovementSearchOptions) ([]*domain.InvestmentMovement, error)
 	DeleteMovement(ctx context.Context, id int) error
+	// SetAccountType changes an account's kind (checking ↔ investment). It is
+	// kept here rather than in AccountRepository because only the investment
+	// conversion changes it, and AccountRepository.Update deliberately never
+	// writes it.
+	SetAccountType(ctx context.Context, accountID int, accountType domain.AccountType) error
 }
 
 type CategoryRepository interface {
