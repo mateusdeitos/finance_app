@@ -74,6 +74,30 @@ type AccountRepository interface {
 	Search(ctx context.Context, options domain.AccountSearchOptions) ([]*domain.Account, error)
 }
 
+// InvestmentRepository persists investment assets and the movements that link
+// regular transactions to them. Ownership scoping is the service's job: every
+// asset row carries user_id, and SearchAssets accepts UserIDs.
+type InvestmentRepository interface {
+	CreateAsset(ctx context.Context, asset *domain.InvestmentAsset) (*domain.InvestmentAsset, error)
+	UpdateAsset(ctx context.Context, asset *domain.InvestmentAsset) error
+	DeleteAsset(ctx context.Context, id int) error
+	// SearchAssets returns the matching assets with their Summary populated.
+	SearchAssets(ctx context.Context, options domain.InvestmentAssetSearchOptions) ([]*domain.InvestmentAsset, error)
+	CreateMovement(ctx context.Context, movement *domain.InvestmentMovement) (*domain.InvestmentMovement, error)
+	// SearchMovements returns movements whose backing transaction is not
+	// soft-deleted, newest first, enriched with the transaction's data.
+	SearchMovements(ctx context.Context, options domain.InvestmentMovementSearchOptions) ([]*domain.InvestmentMovement, error)
+	DeleteMovement(ctx context.Context, id int) error
+	// SetAccountType changes an account's kind (checking ↔ investment). It is
+	// kept here rather than in AccountRepository because only the investment
+	// conversion changes it, and AccountRepository.Update deliberately never
+	// writes it.
+	SetAccountType(ctx context.Context, accountID int, accountType domain.AccountType) error
+	// SearchLinkableTransfers lists the user's transfers into or out of the
+	// account that no asset references yet.
+	SearchLinkableTransfers(ctx context.Context, userID, accountID int) ([]*domain.LinkableTransfer, error)
+}
+
 type CategoryRepository interface {
 	Create(ctx context.Context, category *domain.Category) (*domain.Category, error)
 	Search(ctx context.Context, options domain.CategorySearchOptions) ([]*domain.Category, error)
@@ -208,4 +232,5 @@ type Repositories struct {
 	TransactionTemplate   TransactionTemplateRepository
 	Impersonation         ImpersonationRepository
 	MCPAuthorization      MCPAuthorizationRepository
+	Investment            InvestmentRepository
 }

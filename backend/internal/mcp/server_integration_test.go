@@ -199,6 +199,204 @@ func TestMCPIntegrationOAuthAndTransactionTools(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(listedJSON), "Compra ajustada via MCP")
 	require.Contains(t, string(listedJSON), "3000")
+
+	runInvestmentToolsFlow(t, session, services, user.ID, otherUser.ID, account.ID)
+}
+
+// runInvestmentToolsFlow exercises the investment tools end to end through the
+// MCP transport: account creation, movements, summaries, partial asset update,
+// conversion with balance adjustment and cross-user isolation.
+func runInvestmentToolsFlow(t *testing.T, session *mcpsdk.ClientSession, services *service.Services, userID, otherUserID, checkingAccountID int) {
+	t.Helper()
+	ctx := t.Context()
+
+	var created struct {
+		Account domain.Account `json:"account"`
+	}
+	callTool(t, session, "finance_create_investment_account", map[string]any{
+		"name": "Investimentos MCP",
+		"assets": []map[string]any{{
+			"name":                  "CDB MCP",
+			"asset_type":            "cdb",
+			"broker":                "XP Investimentos",
+			"current_balance_cents": 100000,
+			"quantity":              1,
+		}},
+	}, &created)
+	require.Equal(t, domain.AccountTypeInvestment, created.Account.Type)
+	require.Equal(t, int64(100000), created.Account.InitialBalance)
+
+	var listed struct {
+		Accounts []domain.Account         `json:"accounts"`
+		Assets   []domain.InvestmentAsset `json:"assets"`
+	}
+	callTool(t, session, "finance_list_investments", map[string]any{"account_id": created.Account.ID}, &listed)
+	require.Len(t, listed.Accounts, 1)
+	require.Len(t, listed.Assets, 1)
+	assetID := listed.Assets[0].ID
+
+	var contribution struct {
+		Movement domain.InvestmentMovement `json:"movement"`
+	}
+	callTool(t, session, "finance_create_investment_movement", map[string]any{
+		"asset_id":     assetID,
+		"kind":         "contribution",
+		"amount_cents": 20000,
+		"date":         "2026-08-17",
+		"account_id":   checkingAccountID,
+	}, &contribution)
+	require.Equal(t, "Aporte - CDB MCP", contribution.Movement.Description)
+	var appreciation struct {
+		Movement domain.InvestmentMovement `json:"movement"`
+	}
+	callTool(t, session, "finance_create_investment_movement", map[string]any{
+		"asset_id":     assetID,
+		"kind":         "appreciation",
+		"amount_cents": 1500,
+		"date":         "2026-08-17",
+	}, &appreciation)
+
+	callTool(t, session, "finance_list_investments", map[string]any{"account_id": created.Account.ID}, &listed)
+	require.NotNil(t, listed.Assets[0].Summary)
+	require.Equal(t, int64(121500), listed.Assets[0].Summary.CurrentBalance)
+	require.Equal(t, int64(20000), listed.Assets[0].Summary.Contributions)
+	require.Equal(t, int64(1500), listed.Assets[0].Summary.Appreciation)
+
+	var movements struct {
+		Movements []domain.InvestmentMovement `json:"movements"`
+	}
+	callTool(t, session, "finance_list_investment_movements", map[string]any{"asset_id": assetID}, &movements)
+	require.Len(t, movements.Movements, 2)
+
+	callTool(t, session, "finance_delete_investment_movement", map[string]any{"movement_id": appreciation.Movement.ID}, nil)
+	callTool(t, session, "finance_list_investment_movements", map[string]any{"asset_id": assetID}, &movements)
+	require.Len(t, movements.Movements, 1)
+
+	// Partial update keeps the fields that were not sent.
+	var updated struct {
+		Asset domain.InvestmentAsset `json:"asset"`
+	}
+	callTool(t, session, "finance_update_investment_asset", map[string]any{"asset_id": assetID, "broker": "BTG Pactual"}, &updated)
+	require.Equal(t, "CDB MCP", updated.Asset.Name)
+	require.Equal(t, domain.InvestmentAssetTypeCDB, updated.Asset.AssetType)
+	require.NotNil(t, updated.Asset.Broker)
+	require.Equal(t, "BTG Pactual", *updated.Asset.Broker)
+	require.Equal(t, int64(100000), updated.Asset.InitialBalance)
+
+	var added struct {
+		Asset domain.InvestmentAsset `json:"asset"`
+	}
+	callTool(t, session, "finance_create_investment_asset", map[string]any{
+		"account_id":             created.Account.ID,
+		"asset":                  map[string]any{"name": "PETR4", "asset_type": "acao", "current_balance_cents": 5000, "quantity": 2},
+		"add_to_account_balance": true,
+	}, &added)
+	callTool(t, session, "finance_delete_investment_asset", map[string]any{"asset_id": added.Asset.ID}, nil)
+
+	// Conversion with balance adjustment: empty account, asset worth 300,00.
+	legacy, err := services.Account.Create(ctx, userID, &domain.Account{Name: "Conta antiga MCP"})
+	require.NoError(t, err)
+	var converted struct {
+		Account domain.Account `json:"account"`
+	}
+	callTool(t, session, "finance_convert_to_investment_account", map[string]any{
+		"account_id":     legacy.ID,
+		"assets":         []map[string]any{{"name": "Tesouro MCP", "asset_type": "tesouro_direto", "current_balance_cents": 30000}},
+		"adjust_balance": true,
+	}, &converted)
+	require.Equal(t, domain.AccountTypeInvestment, converted.Account.Type)
+	callTool(t, session, "finance_list_investments", map[string]any{"account_id": legacy.ID}, &listed)
+	require.Len(t, listed.Assets, 1)
+	require.Equal(t, int64(30000), listed.Assets[0].Summary.Appreciation)
+	require.Equal(t, int64(30000), listed.Assets[0].Summary.CurrentBalance)
+
+	// Link an existing transfer (made before the asset was registered) as a
+	// contribution, then unlink it.
+	_, err = services.Transaction.Create(ctx, userID, &domain.TransactionCreateRequest{
+		TransactionType:      domain.TransactionTypeTransfer,
+		AccountID:            checkingAccountID,
+		DestinationAccountID: &legacy.ID,
+		Amount:               25000,
+		Date:                 domain.Date{Time: listed.Assets[0].CreatedAt.UTC().AddDate(0, 0, -3)},
+		Description:          "Depósito antigo",
+	})
+	require.NoError(t, err)
+	var linkable struct {
+		Transfers []domain.LinkableTransfer `json:"transfers"`
+	}
+	callTool(t, session, "finance_list_linkable_investment_transfers", map[string]any{"asset_id": listed.Assets[0].ID}, &linkable)
+	require.Len(t, linkable.Transfers, 1)
+	require.True(t, linkable.Transfers[0].BeforeRegistration)
+	var linkedAsset struct {
+		Asset domain.InvestmentAsset `json:"asset"`
+	}
+	callTool(t, session, "finance_link_investment_transfers", map[string]any{
+		"asset_id":          listed.Assets[0].ID,
+		"transaction_ids":   []int{linkable.Transfers[0].TransactionID},
+		"remaining_is_gain": true,
+	}, &linkedAsset)
+	require.Equal(t, int64(30000), linkedAsset.Asset.Summary.CurrentBalance)
+	require.Equal(t, int64(25000), linkedAsset.Asset.Summary.Invested)
+	callTool(t, session, "finance_list_investment_movements", map[string]any{"asset_id": listed.Assets[0].ID}, &movements)
+	var contributionID int
+	for _, m := range movements.Movements {
+		if m.Kind == domain.InvestmentMovementKindContribution {
+			contributionID = m.ID
+		}
+	}
+	require.Positive(t, contributionID)
+	callTool(t, session, "finance_unlink_investment_movement", map[string]any{"movement_id": contributionID}, nil)
+	callTool(t, session, "finance_list_linkable_investment_transfers", map[string]any{"asset_id": listed.Assets[0].ID}, &linkable)
+	require.Len(t, linkable.Transfers, 1, "unlinked transfer is linkable again")
+
+	// Another user's asset is invisible and cannot be changed.
+	otherAccount, err := services.Investment.CreateAccount(ctx, otherUserID, &domain.CreateInvestmentAccountRequest{
+		Name:   "Investimentos de outro usuário",
+		Assets: []domain.InvestmentAssetInput{{Name: "CDB privado", AssetType: domain.InvestmentAssetTypeCDB, CurrentBalance: 1000}},
+	})
+	require.NoError(t, err)
+	otherAssets, err := services.Investment.ListAssets(ctx, otherUserID, &otherAccount.ID)
+	require.NoError(t, err)
+	require.Len(t, otherAssets, 1)
+	for _, call := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"finance_list_investment_movements", map[string]any{"asset_id": otherAssets[0].ID}},
+		{"finance_update_investment_asset", map[string]any{"asset_id": otherAssets[0].ID, "name": "Tentativa indevida"}},
+		{"finance_list_linkable_investment_transfers", map[string]any{"asset_id": otherAssets[0].ID}},
+		{"finance_link_investment_transfers", map[string]any{"asset_id": otherAssets[0].ID, "transaction_ids": []int{1}}},
+		{"finance_delete_investment_asset", map[string]any{"asset_id": otherAssets[0].ID}},
+		{"finance_create_investment_movement", map[string]any{"asset_id": otherAssets[0].ID, "kind": "dividend", "amount_cents": 100, "date": "2026-08-17"}},
+		{"finance_convert_to_investment_account", map[string]any{"account_id": otherAccount.ID, "assets": []map[string]any{{"name": "X", "asset_type": "cdb", "current_balance_cents": 1}}}},
+	} {
+		result, err := session.CallTool(ctx, &mcpsdk.CallToolParams{Name: call.name, Arguments: call.args})
+		require.NoError(t, err)
+		require.True(t, result.IsError, call.name)
+	}
+	callTool(t, session, "finance_list_investments", map[string]any{}, &listed)
+	for _, a := range listed.Assets {
+		require.Equal(t, userID, a.UserID)
+	}
+	otherAssets, err = services.Investment.ListAssets(ctx, otherUserID, &otherAccount.ID)
+	require.NoError(t, err)
+	require.Len(t, otherAssets, 1)
+	require.Equal(t, "CDB privado", otherAssets[0].Name)
+}
+
+// callTool calls an MCP tool, requires success and decodes its structured
+// content into out (when not nil).
+func callTool(t *testing.T, session *mcpsdk.ClientSession, name string, args map[string]any, out any) {
+	t.Helper()
+	result, err := session.CallTool(t.Context(), &mcpsdk.CallToolParams{Name: name, Arguments: args})
+	require.NoError(t, err)
+	require.False(t, result.IsError, "%s: %v", name, result.Content)
+	if out == nil {
+		return
+	}
+	raw, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, out))
 }
 
 func integrationRepositories(db *gorm.DB) *repository.Repositories {
@@ -216,6 +414,7 @@ func integrationRepositories(db *gorm.DB) *repository.Repositories {
 		Charge:                repository.NewChargeRepository(db),
 		Impersonation:         repository.NewImpersonationRepository(db),
 		MCPAuthorization:      repository.NewMCPAuthorizationRepository(db),
+		Investment:            repository.NewInvestmentRepository(db),
 	}
 }
 
@@ -231,6 +430,8 @@ func integrationServices(repos *repository.Repositories, cfg *config.Config) *se
 	services.Account = service.NewAccountService(repos, services)
 	services.UserConnection = service.NewUserConnectionService(repos, services)
 	services.Transaction = service.NewTransactionService(repos, services)
+	services.Investment = service.NewInvestmentService(repos, services)
+	services.InvestmentLink = service.NewInvestmentLinkService(repos, services)
 	return services
 }
 

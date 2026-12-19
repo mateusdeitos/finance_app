@@ -167,6 +167,33 @@ type TransactionTemplateService interface {
 	MarkUsed(ctx context.Context, userID, id int) error
 }
 
+// InvestmentService manages investment accounts, their assets (ativos) and the
+// movements registered against them (aportes, resgates, valorização,
+// desvalorização, dividendos). userID always comes from the auth context;
+// resources owned by another user read as NotFound.
+type InvestmentService interface {
+	CreateAccount(ctx context.Context, userID int, req *domain.CreateInvestmentAccountRequest) (*domain.Account, error)
+	ConvertAccount(ctx context.Context, userID, accountID int, req *domain.ConvertToInvestmentAccountRequest) (*domain.Account, error)
+	ListAssets(ctx context.Context, userID int, accountID *int) ([]*domain.InvestmentAsset, error)
+	CreateAsset(ctx context.Context, userID, accountID int, input domain.InvestmentAssetInput, addToAccountBalance bool) (*domain.InvestmentAsset, error)
+	UpdateAsset(ctx context.Context, userID, assetID int, input domain.InvestmentAssetInput) (*domain.InvestmentAsset, error)
+	DeleteAsset(ctx context.Context, userID, assetID int) error
+	ListMovements(ctx context.Context, userID, assetID int) ([]*domain.InvestmentMovement, error)
+	CreateMovement(ctx context.Context, userID, assetID int, req *domain.CreateInvestmentMovementRequest) (*domain.InvestmentMovement, error)
+	DeleteMovement(ctx context.Context, userID, movementID int) error
+}
+
+// InvestmentLinkService links transfers that already exist (e.g. made before
+// an account was converted) to an asset as contributions/withdrawals, and
+// unlinks them, without creating or deleting transactions.
+type InvestmentLinkService interface {
+	ListLinkableTransfers(ctx context.Context, userID, assetID int) ([]*domain.LinkableTransfer, error)
+	LinkTransfers(ctx context.Context, userID, assetID int, req *domain.LinkInvestmentTransfersRequest) (*domain.InvestmentAsset, error)
+	// UnlinkMovement removes a contribution/withdrawal from the asset and keeps
+	// its transfer as a plain transfer.
+	UnlinkMovement(ctx context.Context, userID, movementID int) error
+}
+
 // Services contains all service interfaces
 type Services struct {
 	Auth                AuthService
@@ -184,4 +211,6 @@ type Services struct {
 	TransactionTemplate TransactionTemplateService
 	Impersonation       ImpersonationService
 	MCPAuthorization    MCPAuthorizationService
+	Investment          InvestmentService
+	InvestmentLink      InvestmentLinkService
 }

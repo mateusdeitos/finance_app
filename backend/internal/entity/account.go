@@ -14,6 +14,7 @@ type Account struct {
 	ID                    int
 	UserID                int
 	Name                  string
+	AccountType           string
 	Description           *string
 	InitialBalance        int64
 	IsActive              bool
@@ -29,6 +30,7 @@ func (a *Account) ToDomain() *domain.Account {
 		ID:                    a.ID,
 		UserID:                a.UserID,
 		Name:                  a.Name,
+		Type:                  domain.AccountType(a.AccountType),
 		Description:           a.Description,
 		InitialBalance:        a.InitialBalance,
 		IsActive:              a.IsActive,
@@ -36,6 +38,10 @@ func (a *Account) ToDomain() *domain.Account {
 		Position:              a.Position,
 		CreatedAt:             a.CreatedAt,
 		UpdatedAt:             a.UpdatedAt,
+	}
+
+	if acc.Type == "" {
+		acc.Type = domain.AccountTypeChecking
 	}
 
 	if a.UserConnection != nil {
@@ -50,6 +56,7 @@ func AccountFromDomain(d *domain.Account) *Account {
 		ID:                    d.ID,
 		UserID:                d.UserID,
 		Name:                  d.Name,
+		AccountType:           string(d.Type),
 		Description:           d.Description,
 		InitialBalance:        d.InitialBalance,
 		IsActive:              d.IsActive,
@@ -72,6 +79,9 @@ func (a Account) BeforeCreate(tx *gorm.DB) error {
 	now := time.Now()
 	tx.Statement.SetColumn("created_at", now)
 	tx.Statement.SetColumn("updated_at", now)
+	if a.AccountType == "" {
+		tx.Statement.SetColumn("account_type", string(domain.AccountTypeChecking))
+	}
 	if a.AvatarBackgroundColor == nil {
 		defaultColor := "#457b9d"
 		tx.Statement.SetColumn("avatar_background_color", defaultColor)

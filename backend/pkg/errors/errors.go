@@ -99,6 +99,26 @@ const (
 	ErrorTagTemplateDuplicateName ErrorTag = "TEMPLATE.DUPLICATE_NAME"
 	ErrorTagTemplateNameRequired  ErrorTag = "TEMPLATE.NAME_REQUIRED"
 	ErrorTagTemplateInvalidType   ErrorTag = "TEMPLATE.INVALID_TYPE"
+
+	ErrorTagAccountInvalidType  ErrorTag = "ACCOUNT.INVALID_TYPE"
+	ErrorTagAccountNameRequired ErrorTag = "ACCOUNT.NAME_REQUIRED"
+
+	ErrorTagInvestmentAssetsRequired              ErrorTag = "INVESTMENT.ASSETS_REQUIRED"
+	ErrorTagInvestmentAssetNameRequired           ErrorTag = "INVESTMENT.ASSET_NAME_REQUIRED"
+	ErrorTagInvestmentInvalidAssetType            ErrorTag = "INVESTMENT.INVALID_ASSET_TYPE"
+	ErrorTagInvestmentNegativeBalance             ErrorTag = "INVESTMENT.NEGATIVE_BALANCE"
+	ErrorTagInvestmentInvalidQuantity             ErrorTag = "INVESTMENT.INVALID_QUANTITY"
+	ErrorTagInvestmentAssetDuplicateName          ErrorTag = "INVESTMENT.ASSET_DUPLICATE_NAME"
+	ErrorTagInvestmentAccountNotInvestment        ErrorTag = "INVESTMENT.ACCOUNT_NOT_INVESTMENT"
+	ErrorTagInvestmentAccountAlreadyInvestment    ErrorTag = "INVESTMENT.ACCOUNT_ALREADY_INVESTMENT"
+	ErrorTagInvestmentConnectionAccountNotAllowed ErrorTag = "INVESTMENT.CONNECTION_ACCOUNT_NOT_ALLOWED"
+	ErrorTagInvestmentInvalidMovementKind         ErrorTag = "INVESTMENT.INVALID_MOVEMENT_KIND"
+	ErrorTagInvestmentCounterpartAccountRequired  ErrorTag = "INVESTMENT.COUNTERPART_ACCOUNT_REQUIRED"
+	ErrorTagInvestmentInvalidCounterpartAccount   ErrorTag = "INVESTMENT.INVALID_COUNTERPART_ACCOUNT"
+	ErrorTagInvestmentQuantityNotAllowed          ErrorTag = "INVESTMENT.QUANTITY_NOT_ALLOWED"
+	ErrorTagInvestmentTransfersRequired           ErrorTag = "INVESTMENT.TRANSFERS_REQUIRED"
+	ErrorTagInvestmentTransferNotLinkable         ErrorTag = "INVESTMENT.TRANSFER_NOT_LINKABLE"
+	ErrorTagInvestmentMovementNotTransfer         ErrorTag = "INVESTMENT.MOVEMENT_NOT_TRANSFER"
 )
 
 var (
@@ -187,6 +207,36 @@ var (
 	ErrTemplateDuplicateName = NewWithTag(ErrCodeAlreadyExists, []string{string(ErrorTagTemplateDuplicateName)}, "a template with this name already exists")
 	ErrTemplateNameRequired  = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagTemplateNameRequired)}, "name is required")
 	ErrTemplateInvalidType   = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagTemplateInvalidType)}, "invalid transaction type")
+
+	ErrAccountInvalidType  = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagAccountInvalidType)}, "invalid account type")
+	ErrAccountNameRequired = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagAccountNameRequired)}, "account name is required")
+
+	ErrInvestmentAssetsRequired    = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentAssetsRequired)}, "at least one asset is required")
+	ErrInvestmentAssetNameRequired = func(index int) *ServiceError {
+		return NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentAssetNameRequired)}, fmt.Sprintf("asset name is required at index %d", index)).AddIndex(index)
+	}
+	ErrInvestmentInvalidAssetType = func(index int) *ServiceError {
+		return NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentInvalidAssetType)}, fmt.Sprintf("invalid asset type at index %d", index)).AddIndex(index)
+	}
+	ErrInvestmentNegativeBalance = func(index int) *ServiceError {
+		return NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentNegativeBalance)}, fmt.Sprintf("asset balance cannot be negative at index %d", index)).AddIndex(index)
+	}
+	ErrInvestmentInvalidQuantity = func(index int) *ServiceError {
+		return NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentInvalidQuantity)}, fmt.Sprintf("asset quantity cannot be negative at index %d", index)).AddIndex(index)
+	}
+	ErrInvestmentAssetDuplicateName          = NewWithTag(ErrCodeAlreadyExists, []string{string(ErrorTagInvestmentAssetDuplicateName)}, "an asset with this name already exists in this account")
+	ErrInvestmentAccountNotInvestment        = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentAccountNotInvestment)}, "account is not an investment account")
+	ErrInvestmentAccountAlreadyInvestment    = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentAccountAlreadyInvestment)}, "account is already an investment account")
+	ErrInvestmentConnectionAccountNotAllowed = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentConnectionAccountNotAllowed)}, "shared (connection) accounts cannot be investment accounts")
+	ErrInvestmentInvalidMovementKind         = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentInvalidMovementKind)}, "invalid investment movement kind")
+	ErrInvestmentCounterpartAccountRequired  = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentCounterpartAccountRequired)}, "an origin/destination account is required for contributions and withdrawals")
+	ErrInvestmentInvalidCounterpartAccount   = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentInvalidCounterpartAccount)}, "invalid origin/destination account")
+	ErrInvestmentQuantityNotAllowed          = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentQuantityNotAllowed)}, "quantity is only allowed on contributions and withdrawals with a positive value")
+	ErrInvestmentTransfersRequired           = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentTransfersRequired)}, "at least one transfer is required")
+	ErrInvestmentTransferNotLinkable         = func(index int) *ServiceError {
+		return NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentTransferNotLinkable)}, fmt.Sprintf("transfer at index %d is not an unlinked transfer of this investment account", index)).AddIndex(index)
+	}
+	ErrInvestmentMovementNotTransfer = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentMovementNotTransfer)}, "only contributions and withdrawals can be unlinked")
 )
 
 // ServiceError represents a service-level error with a code and message

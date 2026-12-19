@@ -19,4 +19,7 @@ export const QueryKeys = {
   NotificationTransactionsById: 'notification-transactions-by-id',
   AdminUsers: 'admin-users',
   TransactionTemplates: 'transaction-templates',
+  InvestmentAssets: 'investment-assets',
+  InvestmentMovements: 'investment-movements',
+  InvestmentLinkableTransfers: 'investment-linkable-transfers',
 } as const

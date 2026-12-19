@@ -1,4 +1,5 @@
 import { Stack, Group, Button, Text, Skeleton } from '@mantine/core'
+import { useNavigate } from '@tanstack/react-router'
 import { IconPlus } from '@tabler/icons-react'
 import { useAccounts } from '@/hooks/useAccounts'
 import { useActivateAccount } from '@/hooks/useActivateAccount'
@@ -10,6 +11,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useHotkey } from '@/hooks/useHotkey'
 import { AccountDrawer } from '@/components/accounts/AccountDrawer'
 import { DeleteAccountDrawer } from '@/components/accounts/DeleteAccountDrawer'
+import { ConvertToInvestmentDrawer } from '@/components/investments/ConvertToInvestmentDrawer'
 import { EditConnectionDrawer } from '@/components/connections/EditConnectionDrawer'
 import { AccountSection } from '@/components/accounts/AccountSection'
 import { Fab } from '@/components/Fab'
@@ -56,6 +58,18 @@ export function AccountsPage() {
     )).catch(() => undefined)
   }
 
+  const navigate = useNavigate()
+
+  function handleConvertToInvestment(account: Transactions.Account) {
+    void renderDrawer<Transactions.Account>(() => <ConvertToInvestmentDrawer account={account} />)
+      .then(() => navigate({ to: '/investments' }))
+      .catch(() => undefined)
+  }
+
+  function handleOpenInvestments() {
+    void navigate({ to: '/investments' })
+  }
+
   function handleReorder(orderedIds: number[]) {
     reorderMutation.mutate(orderedIds)
   }
@@ -100,6 +114,8 @@ export function AccountsPage() {
             onEdit={handleEdit}
             onDeactivate={(a) => deactivateMutation.mutate(a.id)}
             onDelete={handleDelete}
+            onConvertToInvestment={handleConvertToInvestment}
+            onOpenInvestments={handleOpenInvestments}
             onReorder={handleReorder}
             testId={AccountsTestIds.SectionActive}
           />

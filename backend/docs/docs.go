@@ -936,7 +936,8 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
-                                "type": "integer"
+                                "type": "integer",
+                                "format": "int64"
                             }
                         }
                     },
@@ -1224,6 +1225,727 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/accounts": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates an account of type investment with its assets. The account initial balance is the sum of the assets' current balances.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Create investment account",
+                "parameters": [
+                    {
+                        "description": "Account and assets",
+                        "name": "account",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.CreateInvestmentAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Account"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/accounts/{id}/assets": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Add asset to investment account",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Investment account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Asset",
+                        "name": "asset",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.CreateInvestmentAssetRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.InvestmentAsset"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/accounts/{id}/convert": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Turns an existing regular account into an investment account and registers its assets. The account balance is preserved unless adjust_balance is set: then the difference between the sum of the assets and the current balance is registered as appreciation or depreciation, split across the assets proportionally.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Convert account to investment",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Assets",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.ConvertToInvestmentAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Account"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/assets": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the user's assets with their computed summary (current balance, quantity, contributions, appreciation, dividends…).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "List investment assets",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Filter by investment account",
+                        "name": "account_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.InvestmentAsset"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/assets/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Edits the asset's registration data. The account balance is not changed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Update investment asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Asset",
+                        "name": "asset",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.InvestmentAssetInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.InvestmentAsset"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the asset. Transactions registered for it are kept as regular transactions.",
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Delete investment asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/assets/{id}/link-transfers": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Links existing transfers as contributions/withdrawals of the asset without creating transactions. Transfers made on or before the asset's registration move their amount out of the initial balance; remaining_is_gain classifies what is left of it as return (true) or invested principal (false).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Link existing transfers to an asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Transfers to link",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.LinkInvestmentTransfersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.InvestmentAsset"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/assets/{id}/linkable-transfers": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the transfers into (contribution) or out of (withdrawal) the asset's account that are not linked to any asset yet, e.g. made before the account was converted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "List transfers that can be linked to an asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.LinkableTransfer"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/assets/{id}/movements": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "List asset movements",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.InvestmentMovement"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Registers an aporte (contribution, transfer from account_id), resgate (withdrawal, transfer to account_id), valorização (appreciation, income), desvalorização (depreciation, expense) or dividendo (dividend, income).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Register asset movement",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Movement",
+                        "name": "movement",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.CreateInvestmentMovementRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.InvestmentMovement"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/movements/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes the movement and its backing transaction.",
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Delete asset movement",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Movement ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/movements/{id}/unlink": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the movement from the asset and keeps its transfer as a plain transfer (the transaction is not deleted).",
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Unlink a contribution/withdrawal from its asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Movement ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/middleware.ErrorResponse"
                         }
@@ -3640,6 +4362,9 @@ const docTemplate = `{
                 "position": {
                     "type": "integer"
                 },
+                "type": {
+                    "$ref": "#/definitions/domain.AccountType"
+                },
                 "updated_at": {
                     "type": "string"
                 },
@@ -3658,6 +4383,17 @@ const docTemplate = `{
                     "type": "integer"
                 }
             }
+        },
+        "domain.AccountType": {
+            "type": "string",
+            "enum": [
+                "checking",
+                "investment"
+            ],
+            "x-enum-varnames": [
+                "AccountTypeChecking",
+                "AccountTypeInvestment"
+            ]
         },
         "domain.BalanceResult": {
             "type": "object",
@@ -3860,6 +4596,20 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.ConvertToInvestmentAccountRequest": {
+            "type": "object",
+            "properties": {
+                "adjust_balance": {
+                    "type": "boolean"
+                },
+                "assets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.InvestmentAssetInput"
+                    }
+                }
+            }
+        },
         "domain.CreateChargeRequest": {
             "type": "object",
             "properties": {
@@ -3886,6 +4636,52 @@ const docTemplate = `{
                 },
                 "role": {
                     "$ref": "#/definitions/domain.ChargeInitiatorRole"
+                }
+            }
+        },
+        "domain.CreateInvestmentAccountRequest": {
+            "type": "object",
+            "properties": {
+                "assets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.InvestmentAssetInput"
+                    }
+                },
+                "avatar_background_color": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.CreateInvestmentMovementRequest": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "integer"
+                },
+                "amount": {
+                    "type": "integer"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "date": {
+                    "$ref": "#/definitions/domain.Date"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/domain.InvestmentMovementKind"
+                },
+                "quantity": {
+                    "type": "number"
                 }
             }
         },
@@ -3947,6 +4743,240 @@ const docTemplate = `{
             "x-enum-varnames": [
                 "ImportRowStatusPending"
             ]
+        },
+        "domain.InvestmentAsset": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "integer"
+                },
+                "asset_type": {
+                    "$ref": "#/definitions/domain.InvestmentAssetType"
+                },
+                "broker": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "initial_balance": {
+                    "description": "cents",
+                    "type": "integer"
+                },
+                "initial_invested": {
+                    "description": "InitialInvested is the invested principal (cost) within InitialBalance;\nthe rest is return earned before the asset was registered. Cents.",
+                    "type": "integer"
+                },
+                "initial_quantity": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "summary": {
+                    "description": "Summary is computed from InitialBalance/InitialQuantity plus the asset's\n(non-deleted) movements. Read-only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.InvestmentAssetSummary"
+                        }
+                    ]
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.InvestmentAssetInput": {
+            "type": "object",
+            "properties": {
+                "asset_type": {
+                    "$ref": "#/definitions/domain.InvestmentAssetType"
+                },
+                "broker": {
+                    "type": "string"
+                },
+                "current_balance": {
+                    "description": "saldo atual, cents",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "number"
+                }
+            }
+        },
+        "domain.InvestmentAssetSummary": {
+            "type": "object",
+            "properties": {
+                "appreciation": {
+                    "type": "integer"
+                },
+                "contributions": {
+                    "type": "integer"
+                },
+                "current_balance": {
+                    "description": "CurrentBalance = initial_balance + contributions + appreciation\n                 - withdrawals - depreciation",
+                    "type": "integer"
+                },
+                "depreciation": {
+                    "type": "integer"
+                },
+                "dividends": {
+                    "type": "integer"
+                },
+                "invested": {
+                    "description": "Invested = initial_invested + contributions - withdrawals (principal)",
+                    "type": "integer"
+                },
+                "quantity": {
+                    "description": "Quantity = initial_quantity + quantity bought - quantity sold",
+                    "type": "number"
+                },
+                "withdrawals": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.InvestmentAssetType": {
+            "type": "string",
+            "enum": [
+                "cdb",
+                "lci",
+                "lca",
+                "tesouro_direto",
+                "acao",
+                "fii",
+                "etf",
+                "bdr",
+                "fundo",
+                "debenture",
+                "cri_cra",
+                "poupanca",
+                "previdencia",
+                "cripto",
+                "outro"
+            ],
+            "x-enum-varnames": [
+                "InvestmentAssetTypeCDB",
+                "InvestmentAssetTypeLCI",
+                "InvestmentAssetTypeLCA",
+                "InvestmentAssetTypeTesouro",
+                "InvestmentAssetTypeStock",
+                "InvestmentAssetTypeFII",
+                "InvestmentAssetTypeETF",
+                "InvestmentAssetTypeBDR",
+                "InvestmentAssetTypeFund",
+                "InvestmentAssetTypeDebenture",
+                "InvestmentAssetTypeCRICRA",
+                "InvestmentAssetTypeSavings",
+                "InvestmentAssetTypePension",
+                "InvestmentAssetTypeCrypto",
+                "InvestmentAssetTypeOther"
+            ]
+        },
+        "domain.InvestmentMovement": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Fields below are read from the backing transaction.",
+                    "type": "integer"
+                },
+                "asset_id": {
+                    "type": "integer"
+                },
+                "counterpart_account_id": {
+                    "description": "CounterpartAccountID is the other account of a contribution/withdrawal\n(source for contributions, destination for withdrawals).",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "$ref": "#/definitions/domain.InvestmentMovementKind"
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "transaction_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.InvestmentMovementKind": {
+            "type": "string",
+            "enum": [
+                "contribution",
+                "withdrawal",
+                "appreciation",
+                "depreciation",
+                "dividend"
+            ],
+            "x-enum-varnames": [
+                "InvestmentMovementKindContribution",
+                "InvestmentMovementKindWithdrawal",
+                "InvestmentMovementKindAppreciation",
+                "InvestmentMovementKindDepreciation",
+                "InvestmentMovementKindDividend"
+            ]
+        },
+        "domain.LinkInvestmentTransfersRequest": {
+            "type": "object",
+            "properties": {
+                "remaining_is_gain": {
+                    "description": "RemainingIsGain classifies what is left of the initial balance after\nlinking transfers made before the registration: true treats it as\nreturn earned before the registration (invested principal becomes the\nlinked transfers only); false keeps it as invested principal.",
+                    "type": "boolean"
+                },
+                "transaction_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "domain.LinkableTransfer": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "before_registration": {
+                    "description": "BeforeRegistration is true when the transfer is dated on or before the\nday the asset was registered: its money is already part of the balance\ninformed then, so linking it moves that amount out of the initial\nbalance instead of adding to the position.",
+                    "type": "boolean"
+                },
+                "counterpart_account_id": {
+                    "type": "integer"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/domain.InvestmentMovementKind"
+                },
+                "transaction_id": {
+                    "type": "integer"
+                }
+            }
         },
         "domain.Notification": {
             "type": "object",
@@ -4795,6 +5825,31 @@ const docTemplate = `{
                 },
                 "from_default_split_percentage": {
                     "type": "integer"
+                }
+            }
+        },
+        "handler.CreateInvestmentAssetRequest": {
+            "type": "object",
+            "properties": {
+                "add_to_account_balance": {
+                    "description": "AddToAccountBalance adds the asset's current balance to the account\nbalance. Leave false when the asset was bought with money already in the\naccount.",
+                    "type": "boolean"
+                },
+                "asset_type": {
+                    "$ref": "#/definitions/domain.InvestmentAssetType"
+                },
+                "broker": {
+                    "type": "string"
+                },
+                "current_balance": {
+                    "description": "saldo atual, cents",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "number"
                 }
             }
         },

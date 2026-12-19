@@ -6,11 +6,13 @@ import {
   IconArchive,
   IconChevronUp,
   IconChevronDown,
+  IconChartLine,
+  IconChartPie,
 } from '@tabler/icons-react'
 import { Transactions } from '@/types/transactions'
 import { formatBalance } from '@/utils/formatCents'
 import { AccountAvatar } from '@/components/AccountAvatar'
-import { AccountsTestIds } from '@/testIds'
+import { AccountsTestIds, InvestmentsTestIds } from '@/testIds'
 
 interface Props {
   account: Transactions.Account
@@ -18,6 +20,10 @@ interface Props {
   onDeactivate?: (account: Transactions.Account) => void
   onActivate?: (account: Transactions.Account) => void
   onDelete?: (account: Transactions.Account) => void
+  /** Offered on active, private, non-investment accounts. */
+  onConvertToInvestment?: (account: Transactions.Account) => void
+  /** Offered on investment accounts. */
+  onOpenInvestments?: (account: Transactions.Account) => void
   onMoveUp?: () => void
   onMoveDown?: () => void
   canMoveUp?: boolean
@@ -30,12 +36,15 @@ export function AccountCard({
   onDeactivate,
   onActivate,
   onDelete,
+  onConvertToInvestment,
+  onOpenInvestments,
   onMoveUp,
   onMoveDown,
   canMoveUp,
   canMoveDown,
 }: Props) {
   const isShared = !!account.user_connection
+  const isInvestment = account.type === 'investment'
   const reorderable = !isShared && account.is_active && (!!onMoveUp || !!onMoveDown)
 
   return (
@@ -49,6 +58,11 @@ export function AccountCard({
               {isShared && <Badge size="xs" variant="light" color="grape">Compartilhada</Badge>}
             </Group>
           </Group>
+          {isInvestment && (
+            <Badge size="xs" variant="light" color="teal" w="fit-content" data-testid={InvestmentsTestIds.BadgeInvestment}>
+              Investimento
+            </Badge>
+          )}
           {account.description && (
             <Text size="sm" c="dimmed">{account.description}</Text>
           )}
@@ -83,6 +97,31 @@ export function AccountCard({
                 <IconChevronDown size={16} />
               </ActionIcon>
             </Stack>
+          )}
+
+          {onOpenInvestments && isInvestment && account.is_active && (
+            <ActionIcon
+              variant="subtle"
+              color="teal"
+              onClick={() => onOpenInvestments(account)}
+              aria-label="Ver ativos"
+              data-testid={InvestmentsTestIds.BtnOpenInvestments}
+            >
+              <IconChartPie size={16} />
+            </ActionIcon>
+          )}
+
+          {onConvertToInvestment && !isInvestment && !isShared && account.is_active && (
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              onClick={() => onConvertToInvestment(account)}
+              aria-label="Converter em conta de investimento"
+              title="Converter em conta de investimento"
+              data-testid={InvestmentsTestIds.BtnConvertAccount}
+            >
+              <IconChartLine size={16} />
+            </ActionIcon>
           )}
 
           {onEdit && account.is_active && (

@@ -27,6 +27,8 @@ definitions:
         type: string
       position:
         type: integer
+      type:
+        $ref: '#/definitions/domain.AccountType'
       updated_at:
         type: string
       user_connection:
@@ -39,6 +41,14 @@ definitions:
       transaction_count:
         type: integer
     type: object
+  domain.AccountType:
+    enum:
+    - checking
+    - investment
+    type: string
+    x-enum-varnames:
+    - AccountTypeChecking
+    - AccountTypeInvestment
   domain.BalanceResult:
     properties:
       balance:
@@ -178,6 +188,15 @@ definitions:
           $ref: '#/definitions/domain.CheckDuplicateRowResult'
         type: array
     type: object
+  domain.ConvertToInvestmentAccountRequest:
+    properties:
+      adjust_balance:
+        type: boolean
+      assets:
+        items:
+          $ref: '#/definitions/domain.InvestmentAssetInput'
+        type: array
+    type: object
   domain.CreateChargeRequest:
     properties:
       amount:
@@ -196,6 +215,36 @@ definitions:
         type: integer
       role:
         $ref: '#/definitions/domain.ChargeInitiatorRole'
+    type: object
+  domain.CreateInvestmentAccountRequest:
+    properties:
+      assets:
+        items:
+          $ref: '#/definitions/domain.InvestmentAssetInput'
+        type: array
+      avatar_background_color:
+        type: string
+      description:
+        type: string
+      name:
+        type: string
+    type: object
+  domain.CreateInvestmentMovementRequest:
+    properties:
+      account_id:
+        type: integer
+      amount:
+        type: integer
+      category_id:
+        type: integer
+      date:
+        $ref: '#/definitions/domain.Date'
+      description:
+        type: string
+      kind:
+        $ref: '#/definitions/domain.InvestmentMovementKind'
+      quantity:
+        type: number
     type: object
   domain.Date:
     properties:
@@ -235,6 +284,190 @@ definitions:
     type: string
     x-enum-varnames:
     - ImportRowStatusPending
+  domain.InvestmentAsset:
+    properties:
+      account_id:
+        type: integer
+      asset_type:
+        $ref: '#/definitions/domain.InvestmentAssetType'
+      broker:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      initial_balance:
+        description: cents
+        type: integer
+      initial_invested:
+        description: |-
+          InitialInvested is the invested principal (cost) within InitialBalance;
+          the rest is return earned before the asset was registered. Cents.
+        type: integer
+      initial_quantity:
+        type: number
+      name:
+        type: string
+      summary:
+        allOf:
+        - $ref: '#/definitions/domain.InvestmentAssetSummary'
+        description: |-
+          Summary is computed from InitialBalance/InitialQuantity plus the asset's
+          (non-deleted) movements. Read-only.
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  domain.InvestmentAssetInput:
+    properties:
+      asset_type:
+        $ref: '#/definitions/domain.InvestmentAssetType'
+      broker:
+        type: string
+      current_balance:
+        description: saldo atual, cents
+        type: integer
+      name:
+        type: string
+      quantity:
+        type: number
+    type: object
+  domain.InvestmentAssetSummary:
+    properties:
+      appreciation:
+        type: integer
+      contributions:
+        type: integer
+      current_balance:
+        description: |-
+          CurrentBalance = initial_balance + contributions + appreciation
+                           - withdrawals - depreciation
+        type: integer
+      depreciation:
+        type: integer
+      dividends:
+        type: integer
+      invested:
+        description: Invested = initial_invested + contributions - withdrawals (principal)
+        type: integer
+      quantity:
+        description: Quantity = initial_quantity + quantity bought - quantity sold
+        type: number
+      withdrawals:
+        type: integer
+    type: object
+  domain.InvestmentAssetType:
+    enum:
+    - cdb
+    - lci
+    - lca
+    - tesouro_direto
+    - acao
+    - fii
+    - etf
+    - bdr
+    - fundo
+    - debenture
+    - cri_cra
+    - poupanca
+    - previdencia
+    - cripto
+    - outro
+    type: string
+    x-enum-varnames:
+    - InvestmentAssetTypeCDB
+    - InvestmentAssetTypeLCI
+    - InvestmentAssetTypeLCA
+    - InvestmentAssetTypeTesouro
+    - InvestmentAssetTypeStock
+    - InvestmentAssetTypeFII
+    - InvestmentAssetTypeETF
+    - InvestmentAssetTypeBDR
+    - InvestmentAssetTypeFund
+    - InvestmentAssetTypeDebenture
+    - InvestmentAssetTypeCRICRA
+    - InvestmentAssetTypeSavings
+    - InvestmentAssetTypePension
+    - InvestmentAssetTypeCrypto
+    - InvestmentAssetTypeOther
+  domain.InvestmentMovement:
+    properties:
+      amount:
+        description: Fields below are read from the backing transaction.
+        type: integer
+      asset_id:
+        type: integer
+      counterpart_account_id:
+        description: |-
+          CounterpartAccountID is the other account of a contribution/withdrawal
+          (source for contributions, destination for withdrawals).
+        type: integer
+      created_at:
+        type: string
+      date:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      kind:
+        $ref: '#/definitions/domain.InvestmentMovementKind'
+      quantity:
+        type: number
+      transaction_id:
+        type: integer
+    type: object
+  domain.InvestmentMovementKind:
+    enum:
+    - contribution
+    - withdrawal
+    - appreciation
+    - depreciation
+    - dividend
+    type: string
+    x-enum-varnames:
+    - InvestmentMovementKindContribution
+    - InvestmentMovementKindWithdrawal
+    - InvestmentMovementKindAppreciation
+    - InvestmentMovementKindDepreciation
+    - InvestmentMovementKindDividend
+  domain.LinkInvestmentTransfersRequest:
+    properties:
+      remaining_is_gain:
+        description: |-
+          RemainingIsGain classifies what is left of the initial balance after
+          linking transfers made before the registration: true treats it as
+          return earned before the registration (invested principal becomes the
+          linked transfers only); false keeps it as invested principal.
+        type: boolean
+      transaction_ids:
+        items:
+          type: integer
+        type: array
+    type: object
+  domain.LinkableTransfer:
+    properties:
+      amount:
+        type: integer
+      before_registration:
+        description: |-
+          BeforeRegistration is true when the transfer is dated on or before the
+          day the asset was registered: its money is already part of the balance
+          informed then, so linking it moves that amount out of the initial
+          balance instead of adding to the position.
+        type: boolean
+      counterpart_account_id:
+        type: integer
+      date:
+        type: string
+      description:
+        type: string
+      kind:
+        $ref: '#/definitions/domain.InvestmentMovementKind'
+      transaction_id:
+        type: integer
+    type: object
   domain.Notification:
     properties:
       amount:
@@ -827,6 +1060,26 @@ definitions:
         type: string
       from_default_split_percentage:
         type: integer
+    type: object
+  handler.CreateInvestmentAssetRequest:
+    properties:
+      add_to_account_balance:
+        description: |-
+          AddToAccountBalance adds the asset's current balance to the account
+          balance. Leave false when the asset was bought with money already in the
+          account.
+        type: boolean
+      asset_type:
+        $ref: '#/definitions/domain.InvestmentAssetType'
+      broker:
+        type: string
+      current_balance:
+        description: saldo atual, cents
+        type: integer
+      name:
+        type: string
+      quantity:
+        type: number
     type: object
   handler.ReorderRequest:
     properties:
@@ -1635,6 +1888,7 @@ paths:
           description: OK
           schema:
             additionalProperties:
+              format: int64
               type: integer
             type: object
         "401":
@@ -1674,6 +1928,470 @@ paths:
       summary: Stop impersonation
       tags:
       - admin
+  /api/investments/accounts:
+    post:
+      consumes:
+      - application/json
+      description: Creates an account of type investment with its assets. The account
+        initial balance is the sum of the assets' current balances.
+      parameters:
+      - description: Account and assets
+        in: body
+        name: account
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateInvestmentAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Account'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Create investment account
+      tags:
+      - investments
+  /api/investments/accounts/{id}/assets:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Investment account ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Asset
+        in: body
+        name: asset
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateInvestmentAssetRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.InvestmentAsset'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Add asset to investment account
+      tags:
+      - investments
+  /api/investments/accounts/{id}/convert:
+    post:
+      consumes:
+      - application/json
+      description: 'Turns an existing regular account into an investment account and
+        registers its assets. The account balance is preserved unless adjust_balance
+        is set: then the difference between the sum of the assets and the current
+        balance is registered as appreciation or depreciation, split across the assets
+        proportionally.'
+      parameters:
+      - description: Account ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Assets
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/domain.ConvertToInvestmentAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Account'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Convert account to investment
+      tags:
+      - investments
+  /api/investments/assets:
+    get:
+      description: Lists the user's assets with their computed summary (current balance,
+        quantity, contributions, appreciation, dividends…).
+      parameters:
+      - description: Filter by investment account
+        in: query
+        name: account_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.InvestmentAsset'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: List investment assets
+      tags:
+      - investments
+  /api/investments/assets/{id}:
+    delete:
+      description: Removes the asset. Transactions registered for it are kept as regular
+        transactions.
+      parameters:
+      - description: Asset ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Delete investment asset
+      tags:
+      - investments
+    put:
+      consumes:
+      - application/json
+      description: Edits the asset's registration data. The account balance is not
+        changed.
+      parameters:
+      - description: Asset ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Asset
+        in: body
+        name: asset
+        required: true
+        schema:
+          $ref: '#/definitions/domain.InvestmentAssetInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.InvestmentAsset'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Update investment asset
+      tags:
+      - investments
+  /api/investments/assets/{id}/link-transfers:
+    post:
+      consumes:
+      - application/json
+      description: Links existing transfers as contributions/withdrawals of the asset
+        without creating transactions. Transfers made on or before the asset's registration
+        move their amount out of the initial balance; remaining_is_gain classifies
+        what is left of it as return (true) or invested principal (false).
+      parameters:
+      - description: Asset ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Transfers to link
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/domain.LinkInvestmentTransfersRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.InvestmentAsset'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Link existing transfers to an asset
+      tags:
+      - investments
+  /api/investments/assets/{id}/linkable-transfers:
+    get:
+      description: Lists the transfers into (contribution) or out of (withdrawal)
+        the asset's account that are not linked to any asset yet, e.g. made before
+        the account was converted.
+      parameters:
+      - description: Asset ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.LinkableTransfer'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: List transfers that can be linked to an asset
+      tags:
+      - investments
+  /api/investments/assets/{id}/movements:
+    get:
+      parameters:
+      - description: Asset ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.InvestmentMovement'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: List asset movements
+      tags:
+      - investments
+    post:
+      consumes:
+      - application/json
+      description: Registers an aporte (contribution, transfer from account_id), resgate
+        (withdrawal, transfer to account_id), valorização (appreciation, income),
+        desvalorização (depreciation, expense) or dividendo (dividend, income).
+      parameters:
+      - description: Asset ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Movement
+        in: body
+        name: movement
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateInvestmentMovementRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.InvestmentMovement'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Register asset movement
+      tags:
+      - investments
+  /api/investments/movements/{id}:
+    delete:
+      description: Deletes the movement and its backing transaction.
+      parameters:
+      - description: Movement ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Delete asset movement
+      tags:
+      - investments
+  /api/investments/movements/{id}/unlink:
+    post:
+      description: Removes the movement from the asset and keeps its transfer as a
+        plain transfer (the transaction is not deleted).
+      parameters:
+      - description: Movement ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.ErrorResponse'
+      security:
+      - CookieAuth: []
+      - BearerAuth: []
+      summary: Unlink a contribution/withdrawal from its asset
+      tags:
+      - investments
   /api/notifications:
     get:
       description: Returns paginated notifications for the authenticated user, newest

@@ -1,5 +1,5 @@
 import { Badge, Stack, Text, UnstyledButton, Group, Divider } from '@mantine/core'
-import { IconBell, IconUsers, IconLogout, IconTableImport } from '@tabler/icons-react'
+import { IconBell, IconUsers, IconLogout, IconTableImport, IconChartPie } from '@tabler/icons-react'
 import { useMe } from '@/hooks/useMe'
 import { useLogout } from '@/hooks/useLogout'
 import { useNotificationUnreadCount } from '@/hooks/useNotificationUnreadCount'
@@ -31,6 +31,16 @@ export function MobileMoreDrawer() {
   const unreadCount = unreadQuery.data ?? 0
 
   const items: MoreItem[] = [
+    {
+      key: 'investments',
+      label: 'Investimentos',
+      icon: IconChartPie,
+      onSelect: (closeSheet) => {
+        closeSheet()
+        // Isolated React root (renderDrawer): navigate through the global router.
+        void router.navigate({ to: '/investments' })
+      },
+    },
     {
       key: 'invite',
       label: 'Criar Conexão',
