@@ -101,3 +101,31 @@ export async function deleteInvestmentMovement(movementId: number): Promise<void
   })
   if (!res.ok) await throwApiError(res, 'Failed to delete movement')
 }
+
+export async function fetchLinkableInvestmentTransfers(assetId: number): Promise<Investments.LinkableTransfer[]> {
+  const res = await fetch(`${apiUrl}/api/investments/assets/${assetId}/linkable-transfers`, {
+    credentials: 'include',
+  })
+  if (!res.ok) await throwApiError(res, 'Failed to fetch linkable transfers')
+  return res.json()
+}
+
+export async function linkInvestmentTransfers(
+  assetId: number,
+  payload: Investments.LinkTransfersPayload,
+): Promise<Investments.Asset> {
+  const res = await fetch(
+    `${apiUrl}/api/investments/assets/${assetId}/link-transfers`,
+    jsonRequest('POST', payload),
+  )
+  if (!res.ok) await throwApiError(res, 'Failed to link transfers')
+  return res.json()
+}
+
+export async function unlinkInvestmentMovement(movementId: number): Promise<void> {
+  const res = await fetch(`${apiUrl}/api/investments/movements/${movementId}/unlink`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+  if (!res.ok) await throwApiError(res, 'Failed to unlink movement')
+}

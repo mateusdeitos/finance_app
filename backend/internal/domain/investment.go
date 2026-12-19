@@ -107,16 +107,19 @@ func (k InvestmentMovementKind) AcceptsQuantity() bool {
 }
 
 type InvestmentAsset struct {
-	ID              int                 `json:"id"`
-	UserID          int                 `json:"user_id"`
-	AccountID       int                 `json:"account_id"`
-	Name            string              `json:"name"`
-	AssetType       InvestmentAssetType `json:"asset_type"`
-	Broker          *string             `json:"broker,omitempty"`
-	InitialBalance  int64               `json:"initial_balance"` // cents
-	InitialQuantity float64             `json:"initial_quantity"`
-	CreatedAt       *time.Time          `json:"created_at"`
-	UpdatedAt       *time.Time          `json:"updated_at"`
+	ID             int                 `json:"id"`
+	UserID         int                 `json:"user_id"`
+	AccountID      int                 `json:"account_id"`
+	Name           string              `json:"name"`
+	AssetType      InvestmentAssetType `json:"asset_type"`
+	Broker         *string             `json:"broker,omitempty"`
+	InitialBalance int64               `json:"initial_balance"` // cents
+	// InitialInvested is the invested principal (cost) within InitialBalance;
+	// the rest is return earned before the asset was registered. Cents.
+	InitialInvested int64      `json:"initial_invested"`
+	InitialQuantity float64    `json:"initial_quantity"`
+	CreatedAt       *time.Time `json:"created_at"`
+	UpdatedAt       *time.Time `json:"updated_at"`
 	// Summary is computed from InitialBalance/InitialQuantity plus the asset's
 	// (non-deleted) movements. Read-only.
 	Summary *InvestmentAssetSummary `json:"summary,omitempty"`
@@ -128,12 +131,14 @@ type InvestmentAssetSummary struct {
 	//                  - withdrawals - depreciation
 	CurrentBalance int64 `json:"current_balance"`
 	// Quantity = initial_quantity + quantity bought - quantity sold
-	Quantity      float64 `json:"quantity"`
-	Contributions int64   `json:"contributions"`
-	Withdrawals   int64   `json:"withdrawals"`
-	Appreciation  int64   `json:"appreciation"`
-	Depreciation  int64   `json:"depreciation"`
-	Dividends     int64   `json:"dividends"`
+	Quantity float64 `json:"quantity"`
+	// Invested = initial_invested + contributions - withdrawals (principal)
+	Invested      int64 `json:"invested"`
+	Contributions int64 `json:"contributions"`
+	Withdrawals   int64 `json:"withdrawals"`
+	Appreciation  int64 `json:"appreciation"`
+	Depreciation  int64 `json:"depreciation"`
+	Dividends     int64 `json:"dividends"`
 }
 
 type InvestmentAssetSearchOptions struct {
@@ -209,4 +214,32 @@ type CreateInvestmentMovementRequest struct {
 type InvestmentMovementSearchOptions struct {
 	IDs      []int
 	AssetIDs []int
+}
+
+// LinkableTransfer is an existing transfer into (contribution) or out of
+// (withdrawal) an investment account that is not linked to any asset yet.
+// TransactionID is the transfer's debit leg, the one a movement points to.
+type LinkableTransfer struct {
+	TransactionID        int                    `json:"transaction_id"`
+	Kind                 InvestmentMovementKind `json:"kind"`
+	Amount               int64                  `json:"amount"`
+	Date                 time.Time              `json:"date"`
+	Description          string                 `json:"description"`
+	CounterpartAccountID *int                   `json:"counterpart_account_id,omitempty"`
+	// BeforeRegistration is true when the transfer is dated on or before the
+	// day the asset was registered: its money is already part of the balance
+	// informed then, so linking it moves that amount out of the initial
+	// balance instead of adding to the position.
+	BeforeRegistration bool `json:"before_registration"`
+}
+
+// LinkInvestmentTransfersRequest links existing transfers to an asset as
+// contributions/withdrawals.
+type LinkInvestmentTransfersRequest struct {
+	TransactionIDs []int `json:"transaction_ids"`
+	// RemainingIsGain classifies what is left of the initial balance after
+	// linking transfers made before the registration: true treats it as
+	// return earned before the registration (invested principal becomes the
+	// linked transfers only); false keeps it as invested principal.
+	RemainingIsGain bool `json:"remaining_is_gain"`
 }

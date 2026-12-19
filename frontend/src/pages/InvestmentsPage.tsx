@@ -8,6 +8,7 @@ import { PullToRefresh } from '@/components/PullToRefresh'
 import { InvestmentAccountSection } from '@/components/investments/InvestmentAccountSection'
 import { AssetDrawer } from '@/components/investments/AssetDrawer'
 import { MovementDrawer } from '@/components/investments/MovementDrawer'
+import { LinkTransfersDrawer } from '@/components/investments/link/LinkTransfersDrawer'
 import { AssetHistoryDrawer } from '@/components/investments/AssetHistoryDrawer'
 import { ConfirmActionDrawer } from '@/components/notifications/ConfirmActionDrawer'
 import type { AssetAction } from '@/components/investments/AssetCard'
@@ -35,6 +36,9 @@ export function InvestmentsPage() {
         return
       case 'edit':
         await renderDrawer<Investments.Asset>(() => <AssetDrawer asset={asset} />).catch(() => undefined)
+        return
+      case 'link':
+        await renderDrawer<Investments.Asset>(() => <LinkTransfersDrawer asset={asset} />).catch(() => undefined)
         return
       case 'delete':
         try {

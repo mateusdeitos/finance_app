@@ -19,7 +19,7 @@ func TestMCPToolAnnotationsMatchFinancialEffects(t *testing.T) {
 	t.Cleanup(func() { _ = clientSession.Close() })
 	result, err := clientSession.ListTools(ctx, nil)
 	require.NoError(t, err)
-	require.Len(t, result.Tools, 17)
+	require.Len(t, result.Tools, 20)
 	for _, tool := range result.Tools {
 		t.Run(tool.Name, func(t *testing.T) {
 			a := tool.Annotations
@@ -31,14 +31,16 @@ func TestMCPToolAnnotationsMatchFinancialEffects(t *testing.T) {
 			case "finance_create_transaction",
 				"finance_create_investment_account",
 				"finance_create_investment_asset",
-				"finance_create_investment_movement":
+				"finance_create_investment_movement",
+				"finance_link_investment_transfers":
 				require.False(t, a.ReadOnlyHint)
 				require.False(t, *a.DestructiveHint)
 			case "finance_update_transaction", "finance_delete_transaction",
 				"finance_convert_to_investment_account",
 				"finance_update_investment_asset",
 				"finance_delete_investment_asset",
-				"finance_delete_investment_movement":
+				"finance_delete_investment_movement",
+				"finance_unlink_investment_movement":
 				require.False(t, a.ReadOnlyHint)
 				require.True(t, *a.DestructiveHint)
 			default:

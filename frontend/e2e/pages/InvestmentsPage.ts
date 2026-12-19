@@ -2,6 +2,7 @@ import { type Page, type Locator, expect } from '@playwright/test'
 import { AccountsTestIds, InvestmentsTestIds } from '@/testIds'
 import {
   AutocompleteField,
+  CheckboxField,
   CurrencyField,
   NumberField,
   SegmentedField,
@@ -135,6 +136,28 @@ export class InvestmentsPage {
       await new NumberField(drawer, InvestmentsTestIds.InputMovementQuantity).fill(input.quantity)
     }
     await drawer.getByTestId(InvestmentsTestIds.BtnSaveMovement).click()
+    await expect(drawer.getByTestId(InvestmentsTestIds.AlertFormError)).not.toBeVisible()
+    await expect(drawer).not.toBeVisible({ timeout: 10000 })
+  }
+
+  async openLinkTransfers(assetId: number): Promise<Locator> {
+    await this.assetCard(assetId).getByTestId(InvestmentsTestIds.BtnAssetMenu(assetId)).click()
+    await this.page.getByTestId(InvestmentsTestIds.BtnAssetLinkTransfers(assetId)).click()
+    const drawer = this.page.getByTestId(InvestmentsTestIds.LinkTransfersDrawer)
+    await expect(drawer).toBeVisible()
+    return drawer
+  }
+
+  async selectTransferToLink(drawer: Locator, transactionId: number) {
+    await new CheckboxField(drawer, InvestmentsTestIds.CheckboxLinkTransfer(transactionId)).set(true)
+  }
+
+  async setRemainingIsGain(drawer: Locator, on: boolean) {
+    await new SwitchField(drawer, InvestmentsTestIds.SwitchRemainingIsGain).set(on)
+  }
+
+  async confirmLinkTransfers(drawer: Locator) {
+    await drawer.getByTestId(InvestmentsTestIds.BtnConfirmLinkTransfers).click()
     await expect(drawer.getByTestId(InvestmentsTestIds.AlertFormError)).not.toBeVisible()
     await expect(drawer).not.toBeVisible({ timeout: 10000 })
   }

@@ -16,6 +16,7 @@ type InvestmentAsset struct {
 	AssetType       string
 	Broker          *string
 	InitialBalance  int64
+	InitialInvested int64
 	InitialQuantity float64
 	CreatedAt       *time.Time
 	UpdatedAt       *time.Time
@@ -39,6 +40,7 @@ func (a *InvestmentAsset) ToDomain() *domain.InvestmentAsset {
 		AssetType:       domain.InvestmentAssetType(a.AssetType),
 		Broker:          a.Broker,
 		InitialBalance:  a.InitialBalance,
+		InitialInvested: a.InitialInvested,
 		InitialQuantity: a.InitialQuantity,
 		CreatedAt:       a.CreatedAt,
 		UpdatedAt:       a.UpdatedAt,
@@ -54,6 +56,7 @@ func InvestmentAssetFromDomain(d *domain.InvestmentAsset) *InvestmentAsset {
 		AssetType:       string(d.AssetType),
 		Broker:          d.Broker,
 		InitialBalance:  d.InitialBalance,
+		InitialInvested: d.InitialInvested,
 		InitialQuantity: d.InitialQuantity,
 		CreatedAt:       d.CreatedAt,
 		UpdatedAt:       d.UpdatedAt,

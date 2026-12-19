@@ -226,6 +226,9 @@ func (s *investmentService) UpdateAsset(ctx context.Context, userID, assetID int
 	asset.Name = strings.TrimSpace(input.Name)
 	asset.AssetType = input.AssetType
 	asset.Broker = normalizeBroker(input.Broker)
+	// Keep the return earned before the registration (initial balance minus
+	// initial invested) when the initial balance is edited.
+	asset.InitialInvested = input.CurrentBalance - (asset.InitialBalance - asset.InitialInvested)
 	asset.InitialBalance = input.CurrentBalance
 	asset.InitialQuantity = input.Quantity
 
@@ -426,6 +429,7 @@ func (s *investmentService) createAsset(ctx context.Context, userID, accountID i
 		AssetType:       input.AssetType,
 		Broker:          normalizeBroker(input.Broker),
 		InitialBalance:  input.CurrentBalance,
+		InitialInvested: input.CurrentBalance,
 		InitialQuantity: input.Quantity,
 	})
 	if err != nil {

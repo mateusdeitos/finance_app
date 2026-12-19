@@ -310,6 +310,45 @@ func runInvestmentToolsFlow(t *testing.T, session *mcpsdk.ClientSession, service
 	require.Equal(t, int64(30000), listed.Assets[0].Summary.Appreciation)
 	require.Equal(t, int64(30000), listed.Assets[0].Summary.CurrentBalance)
 
+	// Link an existing transfer (made before the asset was registered) as a
+	// contribution, then unlink it.
+	_, err = services.Transaction.Create(ctx, userID, &domain.TransactionCreateRequest{
+		TransactionType:      domain.TransactionTypeTransfer,
+		AccountID:            checkingAccountID,
+		DestinationAccountID: &legacy.ID,
+		Amount:               25000,
+		Date:                 domain.Date{Time: listed.Assets[0].CreatedAt.UTC().AddDate(0, 0, -3)},
+		Description:          "Depósito antigo",
+	})
+	require.NoError(t, err)
+	var linkable struct {
+		Transfers []domain.LinkableTransfer `json:"transfers"`
+	}
+	callTool(t, session, "finance_list_linkable_investment_transfers", map[string]any{"asset_id": listed.Assets[0].ID}, &linkable)
+	require.Len(t, linkable.Transfers, 1)
+	require.True(t, linkable.Transfers[0].BeforeRegistration)
+	var linkedAsset struct {
+		Asset domain.InvestmentAsset `json:"asset"`
+	}
+	callTool(t, session, "finance_link_investment_transfers", map[string]any{
+		"asset_id":          listed.Assets[0].ID,
+		"transaction_ids":   []int{linkable.Transfers[0].TransactionID},
+		"remaining_is_gain": true,
+	}, &linkedAsset)
+	require.Equal(t, int64(30000), linkedAsset.Asset.Summary.CurrentBalance)
+	require.Equal(t, int64(25000), linkedAsset.Asset.Summary.Invested)
+	callTool(t, session, "finance_list_investment_movements", map[string]any{"asset_id": listed.Assets[0].ID}, &movements)
+	var contributionID int
+	for _, m := range movements.Movements {
+		if m.Kind == domain.InvestmentMovementKindContribution {
+			contributionID = m.ID
+		}
+	}
+	require.Positive(t, contributionID)
+	callTool(t, session, "finance_unlink_investment_movement", map[string]any{"movement_id": contributionID}, nil)
+	callTool(t, session, "finance_list_linkable_investment_transfers", map[string]any{"asset_id": listed.Assets[0].ID}, &linkable)
+	require.Len(t, linkable.Transfers, 1, "unlinked transfer is linkable again")
+
 	// Another user's asset is invisible and cannot be changed.
 	otherAccount, err := services.Investment.CreateAccount(ctx, otherUserID, &domain.CreateInvestmentAccountRequest{
 		Name:   "Investimentos de outro usuário",
@@ -325,6 +364,8 @@ func runInvestmentToolsFlow(t *testing.T, session *mcpsdk.ClientSession, service
 	}{
 		{"finance_list_investment_movements", map[string]any{"asset_id": otherAssets[0].ID}},
 		{"finance_update_investment_asset", map[string]any{"asset_id": otherAssets[0].ID, "name": "Tentativa indevida"}},
+		{"finance_list_linkable_investment_transfers", map[string]any{"asset_id": otherAssets[0].ID}},
+		{"finance_link_investment_transfers", map[string]any{"asset_id": otherAssets[0].ID, "transaction_ids": []int{1}}},
 		{"finance_delete_investment_asset", map[string]any{"asset_id": otherAssets[0].ID}},
 		{"finance_create_investment_movement", map[string]any{"asset_id": otherAssets[0].ID, "kind": "dividend", "amount_cents": 100, "date": "2026-08-17"}},
 		{"finance_convert_to_investment_account", map[string]any{"account_id": otherAccount.ID, "assets": []map[string]any{{"name": "X", "asset_type": "cdb", "current_balance_cents": 1}}}},
@@ -390,6 +431,7 @@ func integrationServices(repos *repository.Repositories, cfg *config.Config) *se
 	services.UserConnection = service.NewUserConnectionService(repos, services)
 	services.Transaction = service.NewTransactionService(repos, services)
 	services.Investment = service.NewInvestmentService(repos, services)
+	services.InvestmentLink = service.NewInvestmentLinkService(repos, services)
 	return services
 }
 

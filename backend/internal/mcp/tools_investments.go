@@ -283,3 +283,52 @@ func (s *Server) deleteInvestmentMovement(ctx context.Context, _ *mcp.CallToolRe
 	}
 	return nil, map[string]any{"movement_id": in.MovementID, "deleted": true}, nil
 }
+
+// ---------------------------------------------------------------------------
+// Linking existing transfers
+// ---------------------------------------------------------------------------
+
+func (s *Server) listLinkableInvestmentTransfers(ctx context.Context, _ *mcp.CallToolRequest, in assetIDInput) (*mcp.CallToolResult, map[string]any, error) {
+	id, err := userID(ctx, readScope)
+	if err != nil {
+		return nil, nil, err
+	}
+	transfers, err := s.services.InvestmentLink.ListLinkableTransfers(ctx, id, in.AssetID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, map[string]any{"transfers": transfers}, nil
+}
+
+type linkInvestmentTransfersInput struct {
+	AssetID         int   `json:"asset_id"`
+	TransactionIDs  []int `json:"transaction_ids"             jsonschema:"transaction_id values returned by finance_list_linkable_investment_transfers"`
+	RemainingIsGain bool  `json:"remaining_is_gain,omitempty" jsonschema:"Only matters when a transfer made on or before the asset registration is linked: true treats what is left of the initial balance as return earned before the registration; false keeps it as invested principal"`
+}
+
+func (s *Server) linkInvestmentTransfers(ctx context.Context, _ *mcp.CallToolRequest, in linkInvestmentTransfersInput) (*mcp.CallToolResult, map[string]any, error) {
+	id, err := userID(ctx, writeScope)
+	if err != nil {
+		return nil, nil, err
+	}
+	asset, err := s.services.InvestmentLink.LinkTransfers(ctx, id, in.AssetID, &domain.LinkInvestmentTransfersRequest{
+		TransactionIDs:  in.TransactionIDs,
+		RemainingIsGain: in.RemainingIsGain,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, map[string]any{"asset": asset}, nil
+}
+
+func (s *Server) unlinkInvestmentMovement(ctx context.Context, _ *mcp.CallToolRequest, in movementIDInput) (*mcp.CallToolResult, map[string]any, error) {
+	id, err := userID(ctx, writeScope)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = s.services.InvestmentLink.UnlinkMovement(ctx, id, in.MovementID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, map[string]any{"movement_id": in.MovementID, "unlinked": true}, nil
+}

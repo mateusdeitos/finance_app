@@ -21,4 +21,5 @@ export const QueryKeys = {
   TransactionTemplates: 'transaction-templates',
   InvestmentAssets: 'investment-assets',
   InvestmentMovements: 'investment-movements',
+  InvestmentLinkableTransfers: 'investment-linkable-transfers',
 } as const

@@ -13,10 +13,11 @@ import (
 
 type InvestmentHandler struct {
 	investmentService service.InvestmentService
+	linkService       service.InvestmentLinkService
 }
 
 func NewInvestmentHandler(services *service.Services) *InvestmentHandler {
-	return &InvestmentHandler{investmentService: services.Investment}
+	return &InvestmentHandler{investmentService: services.Investment, linkService: services.InvestmentLink}
 }
 
 // CreateInvestmentAssetRequest is the payload to add an asset to an existing
@@ -314,6 +315,95 @@ func (h *InvestmentHandler) DeleteMovement(c echo.Context) error {
 	}
 
 	if err := h.investmentService.DeleteMovement(c.Request().Context(), userID, id); err != nil {
+		return pkgErrors.ToHTTPError(err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+// ListLinkableTransfers godoc
+// @Summary      List transfers that can be linked to an asset
+// @Description  Lists the transfers into (contribution) or out of (withdrawal) the asset's account that are not linked to any asset yet, e.g. made before the account was converted.
+// @Tags         investments
+// @Produce      json
+// @Security     CookieAuth
+// @Security     BearerAuth
+// @Param        id  path  int  true  "Asset ID"
+// @Success      200  {array}   domain.LinkableTransfer
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Router       /api/investments/assets/{id}/linkable-transfers [get]
+func (h *InvestmentHandler) ListLinkableTransfers(c echo.Context) error {
+	userID := appcontext.GetUserIDFromContext(c.Request().Context())
+
+	id, err := parsePositiveIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+
+	transfers, err := h.linkService.ListLinkableTransfers(c.Request().Context(), userID, id)
+	if err != nil {
+		return pkgErrors.ToHTTPError(err)
+	}
+	return c.JSON(http.StatusOK, transfers)
+}
+
+// LinkTransfers godoc
+// @Summary      Link existing transfers to an asset
+// @Description  Links existing transfers as contributions/withdrawals of the asset without creating transactions. Transfers made on or before the asset's registration move their amount out of the initial balance; remaining_is_gain classifies what is left of it as return (true) or invested principal (false).
+// @Tags         investments
+// @Accept       json
+// @Produce      json
+// @Security     CookieAuth
+// @Security     BearerAuth
+// @Param        id       path      int                                     true  "Asset ID"
+// @Param        request  body      domain.LinkInvestmentTransfersRequest  true  "Transfers to link"
+// @Success      200      {object}  domain.InvestmentAsset
+// @Failure      400      {object}  middleware.ErrorResponse
+// @Failure      401      {object}  middleware.ErrorResponse
+// @Failure      404      {object}  middleware.ErrorResponse
+// @Router       /api/investments/assets/{id}/link-transfers [post]
+func (h *InvestmentHandler) LinkTransfers(c echo.Context) error {
+	userID := appcontext.GetUserIDFromContext(c.Request().Context())
+
+	id, err := parsePositiveIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+
+	var req domain.LinkInvestmentTransfersRequest
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+	}
+
+	asset, err := h.linkService.LinkTransfers(c.Request().Context(), userID, id, &req)
+	if err != nil {
+		return pkgErrors.ToHTTPError(err)
+	}
+	return c.JSON(http.StatusOK, asset)
+}
+
+// UnlinkMovement godoc
+// @Summary      Unlink a contribution/withdrawal from its asset
+// @Description  Removes the movement from the asset and keeps its transfer as a plain transfer (the transaction is not deleted).
+// @Tags         investments
+// @Security     CookieAuth
+// @Security     BearerAuth
+// @Param        id  path  int  true  "Movement ID"
+// @Success      204
+// @Failure      400  {object}  middleware.ErrorResponse
+// @Failure      401  {object}  middleware.ErrorResponse
+// @Failure      404  {object}  middleware.ErrorResponse
+// @Router       /api/investments/movements/{id}/unlink [post]
+func (h *InvestmentHandler) UnlinkMovement(c echo.Context) error {
+	userID := appcontext.GetUserIDFromContext(c.Request().Context())
+
+	id, err := parsePositiveIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+
+	if err := h.linkService.UnlinkMovement(c.Request().Context(), userID, id); err != nil {
 		return pkgErrors.ToHTTPError(err)
 	}
 	return c.NoContent(http.StatusNoContent)

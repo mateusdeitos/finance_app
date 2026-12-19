@@ -293,6 +293,66 @@ func (_c *MockInvestmentRepository_SearchAssets_Call) RunAndReturn(run func(cont
 	return _c
 }
 
+// SearchLinkableTransfers provides a mock function with given fields: ctx, userID, accountID
+func (_m *MockInvestmentRepository) SearchLinkableTransfers(ctx context.Context, userID int, accountID int) ([]*domain.LinkableTransfer, error) {
+	ret := _m.Called(ctx, userID, accountID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchLinkableTransfers")
+	}
+
+	var r0 []*domain.LinkableTransfer
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, int, int) ([]*domain.LinkableTransfer, error)); ok {
+		return rf(ctx, userID, accountID)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, int, int) []*domain.LinkableTransfer); ok {
+		r0 = rf(ctx, userID, accountID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*domain.LinkableTransfer)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, int, int) error); ok {
+		r1 = rf(ctx, userID, accountID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockInvestmentRepository_SearchLinkableTransfers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchLinkableTransfers'
+type MockInvestmentRepository_SearchLinkableTransfers_Call struct {
+	*mock.Call
+}
+
+// SearchLinkableTransfers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID int
+//   - accountID int
+func (_e *MockInvestmentRepository_Expecter) SearchLinkableTransfers(ctx interface{}, userID interface{}, accountID interface{}) *MockInvestmentRepository_SearchLinkableTransfers_Call {
+	return &MockInvestmentRepository_SearchLinkableTransfers_Call{Call: _e.mock.On("SearchLinkableTransfers", ctx, userID, accountID)}
+}
+
+func (_c *MockInvestmentRepository_SearchLinkableTransfers_Call) Run(run func(ctx context.Context, userID int, accountID int)) *MockInvestmentRepository_SearchLinkableTransfers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(int), args[2].(int))
+	})
+	return _c
+}
+
+func (_c *MockInvestmentRepository_SearchLinkableTransfers_Call) Return(_a0 []*domain.LinkableTransfer, _a1 error) *MockInvestmentRepository_SearchLinkableTransfers_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockInvestmentRepository_SearchLinkableTransfers_Call) RunAndReturn(run func(context.Context, int, int) ([]*domain.LinkableTransfer, error)) *MockInvestmentRepository_SearchLinkableTransfers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SearchMovements provides a mock function with given fields: ctx, options
 func (_m *MockInvestmentRepository) SearchMovements(ctx context.Context, options domain.InvestmentMovementSearchOptions) ([]*domain.InvestmentMovement, error) {
 	ret := _m.Called(ctx, options)

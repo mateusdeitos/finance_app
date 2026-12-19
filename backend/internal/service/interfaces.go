@@ -183,6 +183,17 @@ type InvestmentService interface {
 	DeleteMovement(ctx context.Context, userID, movementID int) error
 }
 
+// InvestmentLinkService links transfers that already exist (e.g. made before
+// an account was converted) to an asset as contributions/withdrawals, and
+// unlinks them, without creating or deleting transactions.
+type InvestmentLinkService interface {
+	ListLinkableTransfers(ctx context.Context, userID, assetID int) ([]*domain.LinkableTransfer, error)
+	LinkTransfers(ctx context.Context, userID, assetID int, req *domain.LinkInvestmentTransfersRequest) (*domain.InvestmentAsset, error)
+	// UnlinkMovement removes a contribution/withdrawal from the asset and keeps
+	// its transfer as a plain transfer.
+	UnlinkMovement(ctx context.Context, userID, movementID int) error
+}
+
 // Services contains all service interfaces
 type Services struct {
 	Auth                AuthService
@@ -201,4 +212,5 @@ type Services struct {
 	Impersonation       ImpersonationService
 	MCPAuthorization    MCPAuthorizationService
 	Investment          InvestmentService
+	InvestmentLink      InvestmentLinkService
 }

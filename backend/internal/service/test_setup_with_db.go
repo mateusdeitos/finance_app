@@ -163,6 +163,7 @@ func (suite *ServiceTestWithDBSuite) SetupTest() {
 	suite.Services.Notification = NewNotificationService(suite.Repos, suite.Config)
 	suite.Services.TransactionTemplate = NewTransactionTemplateService(suite.Repos)
 	suite.Services.Investment = NewInvestmentService(suite.Repos, suite.Services)
+	suite.Services.InvestmentLink = NewInvestmentLinkService(suite.Repos, suite.Services)
 }
 
 func (suite *ServiceTestWithDBSuite) createTestUser(ctx context.Context) (*domain.User, error) {

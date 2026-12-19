@@ -117,6 +117,21 @@ func (s *Server) protocolServer() *mcp.Server {
 		Description: "Exclui uma movimentação de investimento e a transação vinculada.",
 		Annotations: destructive,
 	}, s.deleteInvestmentMovement)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "finance_list_linkable_investment_transfers",
+		Description: "Lista transferências já existentes de/para a conta de um ativo que ainda não estão vinculadas a nenhum ativo (possíveis aportes ou resgates).",
+		Annotations: read,
+	}, s.listLinkableInvestmentTransfers)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "finance_link_investment_transfers",
+		Description: "Vincula transferências existentes a um ativo como aportes/resgates, sem criar transações.",
+		Annotations: write,
+	}, s.linkInvestmentTransfers)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "finance_unlink_investment_movement",
+		Description: "Desvincula um aporte/resgate do ativo; a transferência é mantida.",
+		Annotations: destructive,
+	}, s.unlinkInvestmentMovement)
 
 	return server
 }

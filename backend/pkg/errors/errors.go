@@ -116,6 +116,9 @@ const (
 	ErrorTagInvestmentCounterpartAccountRequired  ErrorTag = "INVESTMENT.COUNTERPART_ACCOUNT_REQUIRED"
 	ErrorTagInvestmentInvalidCounterpartAccount   ErrorTag = "INVESTMENT.INVALID_COUNTERPART_ACCOUNT"
 	ErrorTagInvestmentQuantityNotAllowed          ErrorTag = "INVESTMENT.QUANTITY_NOT_ALLOWED"
+	ErrorTagInvestmentTransfersRequired           ErrorTag = "INVESTMENT.TRANSFERS_REQUIRED"
+	ErrorTagInvestmentTransferNotLinkable         ErrorTag = "INVESTMENT.TRANSFER_NOT_LINKABLE"
+	ErrorTagInvestmentMovementNotTransfer         ErrorTag = "INVESTMENT.MOVEMENT_NOT_TRANSFER"
 )
 
 var (
@@ -229,6 +232,11 @@ var (
 	ErrInvestmentCounterpartAccountRequired  = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentCounterpartAccountRequired)}, "an origin/destination account is required for contributions and withdrawals")
 	ErrInvestmentInvalidCounterpartAccount   = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentInvalidCounterpartAccount)}, "invalid origin/destination account")
 	ErrInvestmentQuantityNotAllowed          = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentQuantityNotAllowed)}, "quantity is only allowed on contributions and withdrawals with a positive value")
+	ErrInvestmentTransfersRequired           = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentTransfersRequired)}, "at least one transfer is required")
+	ErrInvestmentTransferNotLinkable         = func(index int) *ServiceError {
+		return NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentTransferNotLinkable)}, fmt.Sprintf("transfer at index %d is not an unlinked transfer of this investment account", index)).AddIndex(index)
+	}
+	ErrInvestmentMovementNotTransfer = NewWithTag(ErrCodeBadRequest, []string{string(ErrorTagInvestmentMovementNotTransfer)}, "only contributions and withdrawals can be unlinked")
 )
 
 // ServiceError represents a service-level error with a code and message

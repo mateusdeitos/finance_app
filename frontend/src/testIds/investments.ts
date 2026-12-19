@@ -46,6 +46,7 @@ export const InvestmentsTestIds = {
   /** kind ∈ contribution | withdrawal | appreciation | depreciation | dividend */
   BtnAssetMovement: (assetId: number, kind: string) => `btn_asset_${kind}_${assetId}` as const,
   BtnAssetHistory: (assetId: number) => `btn_asset_history_${assetId}` as const,
+  BtnAssetLinkTransfers: (assetId: number) => `btn_asset_link_transfers_${assetId}` as const,
   BtnAssetEdit: (assetId: number) => `btn_asset_edit_${assetId}` as const,
   BtnAssetDelete: (assetId: number) => `btn_asset_delete_${assetId}` as const,
   DeleteAssetModal: 'modal_delete_asset',
@@ -66,8 +67,17 @@ export const InvestmentsTestIds = {
   InputMovementQuantity: 'input_movement_quantity',
   BtnSaveMovement: 'btn_movement_save',
 
+  // Link transfers drawer
+  LinkTransfersDrawer: 'drawer_link_transfers',
+  LinkTransfersEmpty: 'link_transfers_empty',
+  CheckboxLinkTransfer: (transactionId: number) => `checkbox_link_transfer_${transactionId}` as const,
+  LinkRemaining: 'text_link_remaining',
+  SwitchRemainingIsGain: 'switch_link_remaining_is_gain',
+  BtnConfirmLinkTransfers: 'btn_confirm_link_transfers',
+
   // History drawer
   HistoryDrawer: 'drawer_asset_history',
+  BtnUnlinkMovement: (movementId: number) => `btn_unlink_movement_${movementId}` as const,
   MovementRow: (movementId: number) => `row_investment_movement_${movementId}` as const,
   BtnDeleteMovement: (movementId: number) => `btn_delete_movement_${movementId}` as const,
 } as const

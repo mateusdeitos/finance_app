@@ -161,4 +161,67 @@ test.describe("Investment accounts", () => {
 
     await page.close();
   });
+
+  test("links a transfer made before the conversion as a contribution and unlinks it", async ({ browser }) => {
+    const token = await getAuthTokenForUser(uniqueEmail("link"));
+    const checking = await createAccount(token, `Conta corrente ${Date.now()}`, 200000);
+    const brokerage = await createAccount(token, `Corretora ${Date.now()}`);
+
+    // R$ 1.000 deposited two days ago, worth R$ 1.200 when the account is converted.
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const transferRes = await apiFetchAs(token, "/api/transactions", {
+      method: "POST",
+      body: JSON.stringify({
+        transaction_type: "transfer",
+        account_id: checking.id,
+        destination_account_id: brokerage.id,
+        amount: 100000,
+        date: twoDaysAgo,
+        description: "Depósito na corretora",
+      }),
+    });
+    expect(transferRes.ok).toBe(true);
+    const convertRes = await apiFetchAs(token, `/api/investments/accounts/${brokerage.id}/convert`, {
+      method: "POST",
+      body: JSON.stringify({ assets: [{ name: "CDB Antigo", asset_type: "cdb", current_balance: 120000, quantity: 1 }] }),
+    });
+    expect(convertRes.ok).toBe(true);
+    const [asset] = await listAssets(token);
+    const linkableRes = await apiFetchAs(token, `/api/investments/assets/${asset.id}/linkable-transfers`);
+    const [transfer] = (await linkableRes.json()) as Investments.LinkableTransfer[];
+    expect(transfer).toMatchObject({ kind: "contribution", amount: 100000, before_registration: true });
+
+    const page = await openAuthedPage(browser, token);
+    const investments = new InvestmentsPage(page);
+    await investments.goto();
+
+    const drawer = await investments.openLinkTransfers(asset.id);
+    await investments.selectTransferToLink(drawer, transfer.transaction_id);
+    await expect(drawer.getByTestId(InvestmentsTestIds.LinkRemaining)).toContainText("200,00");
+    await investments.setRemainingIsGain(drawer, true);
+    await investments.confirmLinkTransfers(drawer);
+
+    const [linked] = await listAssets(token);
+    expect(linked).toMatchObject({ initial_balance: 20000, initial_invested: 0 });
+    expect(linked.summary).toMatchObject({ current_balance: 120000, invested: 100000, contributions: 100000 });
+    const card = investments.assetCard(asset.id);
+    await expect(card.getByTestId(InvestmentsTestIds.AssetBalance(asset.id))).toContainText("1.200,00");
+    await expect(card.getByTestId(InvestmentsTestIds.AssetResult(asset.id))).toContainText("200,00");
+    await expect(card.getByTestId(InvestmentsTestIds.AssetResult(asset.id))).toContainText("20,00%");
+
+    const movementsRes = await apiFetchAs(token, `/api/investments/assets/${asset.id}/movements`);
+    const [movement] = (await movementsRes.json()) as Investments.Movement[];
+    expect(movement.counterpart_account_id).toBe(checking.id);
+
+    const history = await investments.openHistory(asset.id);
+    await history.getByTestId(InvestmentsTestIds.BtnUnlinkMovement(movement.id)).click();
+    await expect(history.getByTestId(InvestmentsTestIds.MovementRow(movement.id))).not.toBeVisible();
+    await expect.poll(async () => (await listAssets(token))[0].initial_balance).toBe(120000);
+
+    // The transfer itself was kept.
+    const linkableAgain = await apiFetchAs(token, `/api/investments/assets/${asset.id}/linkable-transfers`);
+    expect(((await linkableAgain.json()) as Investments.LinkableTransfer[]).length).toBe(1);
+
+    await page.close();
+  });
 });

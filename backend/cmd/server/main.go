@@ -124,6 +124,7 @@ func main() {
 	services.Impersonation = service.NewImpersonationService(repos, cfg)
 	services.MCPAuthorization = service.NewMCPAuthorizationService(repos, cfg)
 	services.Investment = service.NewInvestmentService(repos, services)
+	services.InvestmentLink = service.NewInvestmentLinkService(repos, services)
 
 	// Initialize handlers
 	authHandler := handler.NewAuthHandler(services, cfg)
@@ -370,6 +371,9 @@ func registerAPIRoutes(api *echo.Group, services *service.Services, authMiddlewa
 	investments.GET("/assets/:id/movements", h.investment.ListMovements)
 	investments.POST("/assets/:id/movements", h.investment.CreateMovement)
 	investments.DELETE("/movements/:id", h.investment.DeleteMovement)
+	investments.GET("/assets/:id/linkable-transfers", h.investment.ListLinkableTransfers)
+	investments.POST("/assets/:id/link-transfers", h.investment.LinkTransfers)
+	investments.POST("/movements/:id/unlink", h.investment.UnlinkMovement)
 }
 
 func registerTransactionRoutes(api *echo.Group, h *handler.TransactionHandler) {

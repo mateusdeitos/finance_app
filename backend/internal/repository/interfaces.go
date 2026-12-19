@@ -93,6 +93,9 @@ type InvestmentRepository interface {
 	// conversion changes it, and AccountRepository.Update deliberately never
 	// writes it.
 	SetAccountType(ctx context.Context, accountID int, accountType domain.AccountType) error
+	// SearchLinkableTransfers lists the user's transfers into or out of the
+	// account that no asset references yet.
+	SearchLinkableTransfers(ctx context.Context, userID, accountID int) ([]*domain.LinkableTransfer, error)
 }
 
 type CategoryRepository interface {

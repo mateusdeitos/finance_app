@@ -7,6 +7,10 @@ ALTER TABLE accounts
 -- Assets (ativos) held by an investment account. initial_balance and
 -- initial_quantity are the position informed when the asset was registered;
 -- the current position is derived from them plus the asset's movements.
+-- initial_invested is the part of initial_balance that is invested principal
+-- (cost) rather than return; the asset's result is position − invested. It
+-- starts equal to initial_balance and diverges when transfers made before the
+-- registration are linked as contributions.
 CREATE TABLE investment_assets (
     id               SERIAL PRIMARY KEY,
     user_id          INT            NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -15,6 +19,7 @@ CREATE TABLE investment_assets (
     asset_type       VARCHAR(30)    NOT NULL,
     broker           VARCHAR(100),
     initial_balance  BIGINT         NOT NULL DEFAULT 0,
+    initial_invested BIGINT         NOT NULL DEFAULT 0,
     initial_quantity NUMERIC(24, 8) NOT NULL DEFAULT 0,
     created_at       TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
     updated_at       TIMESTAMPTZ    NOT NULL DEFAULT NOW()

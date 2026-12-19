@@ -76,15 +76,23 @@ export function formatQuantity(quantity: number): string {
 }
 
 /** Net result of an asset: appreciation − depreciation + dividends (cents). */
+/**
+ * Result of the asset (cents): position − invested principal + dividends.
+ * Includes the return earned before registration when transfers made before
+ * it were linked as contributions.
+ */
 export function assetNetResult(summary: Investments.AssetSummary): number {
-  return summary.appreciation - summary.depreciation + summary.dividends
+  return summary.current_balance - summary.invested + summary.dividends
 }
 
-/** Principal invested in the asset: initial balance + contributions − withdrawals (cents). */
+/** Principal invested in the asset: initial invested + contributions − withdrawals (cents). */
 export function assetInvestedPrincipal(asset: Investments.Asset): number {
-  const s = asset.summary
-  if (!s) return asset.initial_balance
-  return asset.initial_balance + s.contributions - s.withdrawals
+  return asset.summary ? asset.summary.invested : asset.initial_invested
+}
+
+/** Effect of a linkable transfer on the position: +amount (aporte) or −amount (resgate). */
+export function signedTransferAmount(transfer: Pick<Investments.LinkableTransfer, 'kind' | 'amount'>): number {
+  return transfer.kind === 'withdrawal' ? -transfer.amount : transfer.amount
 }
 
 const percentFormatter = new Intl.NumberFormat('pt-BR', {

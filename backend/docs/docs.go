@@ -1608,6 +1608,131 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/investments/assets/{id}/link-transfers": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Links existing transfers as contributions/withdrawals of the asset without creating transactions. Transfers made on or before the asset's registration move their amount out of the initial balance; remaining_is_gain classifies what is left of it as return (true) or invested principal (false).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Link existing transfers to an asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Transfers to link",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.LinkInvestmentTransfersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.InvestmentAsset"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/assets/{id}/linkable-transfers": {
+            "get": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists the transfers into (contribution) or out of (withdrawal) the asset's account that are not linked to any asset yet, e.g. made before the account was converted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "investments"
+                ],
+                "summary": "List transfers that can be linked to an asset",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Asset ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.LinkableTransfer"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/investments/assets/{id}/movements": {
             "get": {
                 "security": [
@@ -1745,6 +1870,55 @@ const docTemplate = `{
                     "investments"
                 ],
                 "summary": "Delete asset movement",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Movement ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/middleware.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/investments/movements/{id}/unlink": {
+            "post": {
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the movement from the asset and keeps its transfer as a plain transfer (the transaction is not deleted).",
+                "tags": [
+                    "investments"
+                ],
+                "summary": "Unlink a contribution/withdrawal from its asset",
                 "parameters": [
                     {
                         "type": "integer",
@@ -4592,6 +4766,10 @@ const docTemplate = `{
                     "description": "cents",
                     "type": "integer"
                 },
+                "initial_invested": {
+                    "description": "InitialInvested is the invested principal (cost) within InitialBalance;\nthe rest is return earned before the asset was registered. Cents.",
+                    "type": "integer"
+                },
                 "initial_quantity": {
                     "type": "number"
                 },
@@ -4652,6 +4830,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "dividends": {
+                    "type": "integer"
+                },
+                "invested": {
+                    "description": "Invested = initial_invested + contributions - withdrawals (principal)",
                     "type": "integer"
                 },
                 "quantity": {
@@ -4753,6 +4935,48 @@ const docTemplate = `{
                 "InvestmentMovementKindDepreciation",
                 "InvestmentMovementKindDividend"
             ]
+        },
+        "domain.LinkInvestmentTransfersRequest": {
+            "type": "object",
+            "properties": {
+                "remaining_is_gain": {
+                    "description": "RemainingIsGain classifies what is left of the initial balance after\nlinking transfers made before the registration: true treats it as\nreturn earned before the registration (invested principal becomes the\nlinked transfers only); false keeps it as invested principal.",
+                    "type": "boolean"
+                },
+                "transaction_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "domain.LinkableTransfer": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "before_registration": {
+                    "description": "BeforeRegistration is true when the transfer is dated on or before the\nday the asset was registered: its money is already part of the balance\ninformed then, so linking it moves that amount out of the initial\nbalance instead of adding to the position.",
+                    "type": "boolean"
+                },
+                "counterpart_account_id": {
+                    "type": "integer"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/domain.InvestmentMovementKind"
+                },
+                "transaction_id": {
+                    "type": "integer"
+                }
+            }
         },
         "domain.Notification": {
             "type": "object",

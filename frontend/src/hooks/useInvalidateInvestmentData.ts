@@ -15,6 +15,7 @@ export function useInvalidateInvestmentData() {
       [
         QueryKeys.InvestmentAssets,
         QueryKeys.InvestmentMovements,
+        QueryKeys.InvestmentLinkableTransfers,
         QueryKeys.Balance,
         QueryKeys.Transactions,
         QueryKeys.Accounts,

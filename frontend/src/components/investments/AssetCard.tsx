@@ -4,6 +4,7 @@ import {
   IconCoin,
   IconDots,
   IconHistory,
+  IconLink,
   IconPencil,
   IconPlus,
   IconTrash,
@@ -20,7 +21,7 @@ import {
 } from '@/utils/investments'
 import { InvestmentsTestIds } from '@/testIds'
 
-export type AssetAction = Investments.MovementKind | 'history' | 'edit' | 'delete'
+export type AssetAction = Investments.MovementKind | 'history' | 'link' | 'edit' | 'delete'
 
 interface Props {
   asset: Investments.Asset
@@ -56,6 +57,9 @@ export function AssetCard({ asset, onAction }: Props) {
               </Menu.Item>
               <Menu.Item leftSection={<IconHistory size={14} />} onClick={() => onAction(asset, 'history')} data-testid={InvestmentsTestIds.BtnAssetHistory(asset.id)}>
                 Histórico
+              </Menu.Item>
+              <Menu.Item leftSection={<IconLink size={14} />} onClick={() => onAction(asset, 'link')} data-testid={InvestmentsTestIds.BtnAssetLinkTransfers(asset.id)}>
+                Vincular transferências
               </Menu.Item>
               <Menu.Item leftSection={<IconPencil size={14} />} onClick={() => onAction(asset, 'edit')} data-testid={InvestmentsTestIds.BtnAssetEdit(asset.id)}>
                 Editar ativo

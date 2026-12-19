@@ -43,6 +43,7 @@ func (r *investmentRepository) UpdateAsset(ctx context.Context, asset *domain.In
 			"asset_type":       ent.AssetType,
 			"broker":           ent.Broker,
 			"initial_balance":  ent.InitialBalance,
+			"initial_invested": ent.InitialInvested,
 			"initial_quantity": ent.InitialQuantity,
 			"updated_at":       time.Now(),
 		}).Error
@@ -139,6 +140,7 @@ func (r *investmentRepository) SearchAssets(ctx context.Context, options domain.
 		asset.Summary = &domain.InvestmentAssetSummary{
 			CurrentBalance: asset.InitialBalance + row.Contributions + row.Appreciation - row.Withdrawals - row.Depreciation,
 			Quantity:       asset.InitialQuantity + row.QuantityDelta,
+			Invested:       asset.InitialInvested + row.Contributions - row.Withdrawals,
 			Contributions:  row.Contributions,
 			Withdrawals:    row.Withdrawals,
 			Appreciation:   row.Appreciation,
@@ -234,4 +236,73 @@ func (r *investmentRepository) SetAccountType(ctx context.Context, accountID int
 		Model(&entity.Account{}).
 		Where("id = ?", accountID).
 		Updates(map[string]any{"account_type": string(accountType), "updated_at": time.Now()}).Error
+}
+
+type linkableTransferRow struct {
+	TransactionID        int
+	Kind                 string
+	Amount               int64
+	Date                 time.Time
+	Description          string
+	CounterpartAccountID *int
+}
+
+// SearchLinkableTransfers returns the user's transfers into or out of the
+// account that are not linked to any asset, newest first. Each transfer is
+// identified by its debit leg (the one movements point to): a debit leg on
+// another account whose credit leg lands on accountID is a contribution; a
+// debit leg on accountID is a withdrawal.
+func (r *investmentRepository) SearchLinkableTransfers(ctx context.Context, userID, accountID int) ([]*domain.LinkableTransfer, error) {
+	var rows []linkableTransferRow
+	err := GetTxFromContext(ctx, r.db).Raw(`
+		SELECT transaction_id, kind, amount, date, description, counterpart_account_id FROM (
+			SELECT DISTINCT ON (d.id)
+				d.id AS transaction_id,
+				CASE WHEN d.account_id = @account THEN @withdrawal ELSE @contribution END AS kind,
+				d.amount,
+				d.date,
+				d.description,
+				CASE WHEN d.account_id = @account THEN c.account_id ELSE d.account_id END AS counterpart_account_id
+			FROM transactions d
+			JOIN linked_transactions l ON l.transaction_id = d.id
+			JOIN transactions c ON c.id = l.linked_transaction_id
+				AND c.deleted_at IS NULL
+				AND c.type = @transfer
+				AND c.operation_type = @credit
+			WHERE d.user_id = @user
+				AND d.deleted_at IS NULL
+				AND d.type = @transfer
+				AND d.operation_type = @debit
+				AND d.account_id <> c.account_id
+				AND (d.account_id = @account OR c.account_id = @account)
+				AND NOT EXISTS (SELECT 1 FROM investment_movements m WHERE m.transaction_id = d.id)
+			ORDER BY d.id, c.id
+		) candidates
+		ORDER BY date DESC, transaction_id DESC`,
+		map[string]any{
+			"account":      accountID,
+			"user":         userID,
+			"transfer":     domain.TransactionTypeTransfer,
+			"credit":       domain.OperationTypeCredit,
+			"debit":        domain.OperationTypeDebit,
+			"contribution": domain.InvestmentMovementKindContribution,
+			"withdrawal":   domain.InvestmentMovementKindWithdrawal,
+		},
+	).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]*domain.LinkableTransfer, len(rows))
+	for i, row := range rows {
+		result[i] = &domain.LinkableTransfer{
+			TransactionID:        row.TransactionID,
+			Kind:                 domain.InvestmentMovementKind(row.Kind),
+			Amount:               row.Amount,
+			Date:                 row.Date,
+			Description:          row.Description,
+			CounterpartAccountID: row.CounterpartAccountID,
+		}
+	}
+	return result, nil
 }

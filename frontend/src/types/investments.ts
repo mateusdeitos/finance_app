@@ -31,6 +31,8 @@ export namespace Investments {
     /** cents */
     current_balance: number;
     quantity: number;
+    /** cents — invested principal: initial_invested + contributions − withdrawals */
+    invested: number;
     contributions: number;
     withdrawals: number;
     appreciation: number;
@@ -47,6 +49,8 @@ export namespace Investments {
     broker?: string;
     /** cents — position informed when the asset was registered */
     initial_balance: number;
+    /** cents — invested principal within initial_balance (the rest is return before registration) */
+    initial_invested: number;
     initial_quantity: number;
     created_at?: string;
     updated_at?: string;
@@ -77,6 +81,24 @@ export namespace Investments {
     assets: AssetInput[];
     /** Registers the difference between the assets and the account balance as appreciation/depreciation. */
     adjust_balance: boolean;
+  }
+
+  /** An existing transfer into (contribution) or out of (withdrawal) the account, not linked to any asset. */
+  export interface LinkableTransfer {
+    transaction_id: number;
+    kind: Extract<MovementKind, "contribution" | "withdrawal">;
+    /** cents */
+    amount: number;
+    date: string;
+    description: string;
+    counterpart_account_id?: number;
+    /** dated on or before the asset registration day: already part of the informed balance */
+    before_registration: boolean;
+  }
+
+  export interface LinkTransfersPayload {
+    transaction_ids: number[];
+    remaining_is_gain: boolean;
   }
 
   export interface Movement {
