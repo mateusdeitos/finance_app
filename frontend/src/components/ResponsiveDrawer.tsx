@@ -1,6 +1,7 @@
 import { Drawer, type DrawerProps } from '@mantine/core'
 import { useRef, useState } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { CommonTestIds } from '@/testIds'
 import classes from './ResponsiveDrawer.module.css'
 
 const DRAG_DISMISS_THRESHOLD = 100
@@ -12,6 +13,10 @@ const DISMISS_DURATION = 200
  * Mantine Drawer wrapper that switches between desktop (right-side, md width)
  * and mobile (bottom sheet, 85% height, rounded top, safe-area aware,
  * drag-to-dismiss).
+ *
+ * On mobile the sheet is a fixed frame (handle band + header) and only the
+ * drawer body scrolls, so the handle stays reachable and nothing scrolls
+ * behind the title.
  *
  * On mobile we render a real <button> grab handle at the top of the sheet.
  * It supports three interactions:
@@ -116,8 +121,10 @@ export function ResponsiveDrawer(props: DrawerProps) {
     props.onClose()
   }
 
-  const callerContent = (props.classNames as { content?: string } | undefined)?.content
-  const callerStyles = (props.styles as { content?: React.CSSProperties } | undefined) ?? {}
+  const callerClassNames = (props.classNames as Partial<Record<'content' | 'header' | 'body', string>> | undefined) ?? {}
+  const callerStyles = (props.styles as Partial<Record<'content' | 'body', React.CSSProperties>> | undefined) ?? {}
+  const callerBodyPadding = callerStyles.body?.padding !== undefined || callerStyles.body?.paddingBottom !== undefined
+  const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
   const dragStyle: React.CSSProperties | undefined =
     dragY != null ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined
 
@@ -129,7 +136,9 @@ export function ResponsiveDrawer(props: DrawerProps) {
       {...props}
       classNames={{
         ...props.classNames,
-        content: [classes.content, callerContent].filter(Boolean).join(' '),
+        content: join(classes.content, callerClassNames.content),
+        header: join(classes.header, callerClassNames.header),
+        body: join(classes.body, !callerBodyPadding && classes.bodyEndSpacer, callerClassNames.body),
       }}
       styles={{
         ...props.styles,
@@ -145,6 +154,7 @@ export function ResponsiveDrawer(props: DrawerProps) {
         onTouchCancel={handleTouchEnd}
         onClick={handleClick}
         aria-label="Fechar"
+        data-testid={CommonTestIds.DrawerDragHandle}
       />
       {props.children}
     </Drawer>

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { TransactionsPage } from "../pages/TransactionsPage";
 import { getAuthTokenForUser, openAuthedPage, apiFetchAs } from "../helpers/api";
 import { Transactions } from "@/types/transactions";
-import { TransactionsTestIds } from "@/testIds";
+import { CommonTestIds, TransactionsTestIds } from "@/testIds";
 
 /**
  * Mobile-viewport coverage for the transaction form. On mobile (<= 48em) the
@@ -140,6 +140,36 @@ test.describe("Transaction form on mobile (native inputs)", () => {
     const debit = transfers.find((t) => t.account_id === source.id);
     expect(debit).toBeTruthy();
     expect(debit?.amount).toBe(2500);
+
+    await page.close();
+  });
+
+  test("bottom sheet keeps its handle and header fixed while the form scrolls", async ({ browser }) => {
+    const token = await getAuthTokenForUser(`e2e-mobile-sheet-${Date.now()}@dividim.local`);
+    await apiFetchAs(token, "/api/accounts", {
+      method: "POST",
+      body: JSON.stringify({ name: "Conta Mobile", initial_balance: 0 }),
+    });
+
+    // A short viewport so the form is taller than the sheet and has to scroll.
+    const page = await openAuthedPage(browser, token, { ...MOBILE_CONTEXT, viewport: { width: 390, height: 640 } });
+    const transactionsPage = new TransactionsPage(page);
+    await transactionsPage.goto();
+    await transactionsPage.openCreateForm();
+    const drawer = transactionsPage.formDrawer;
+
+    const handle = page.getByTestId(CommonTestIds.DrawerDragHandle);
+    const amount = drawer.getByTestId(TransactionsTestIds.InputAmount);
+    await expect(handle).toBeInViewport();
+    await expect(amount).toBeInViewport();
+
+    // Scroll the form to its end (the footer buttons are the last row).
+    await drawer.getByTestId(TransactionsTestIds.BtnSaveAndCreateAnother).scrollIntoViewIfNeeded();
+
+    // The handle stays on screen, and the field that scrolled past the top is
+    // clipped by the sheet instead of showing through above the header.
+    await expect(handle).toBeInViewport();
+    await expect(amount).not.toBeInViewport();
 
     await page.close();
   });
