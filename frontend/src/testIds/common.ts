@@ -14,6 +14,8 @@ export const CommonTestIds = {
   AvatarAccount: 'avatar_account',
   AvatarAccountEmpty: 'avatar_account_empty',
   ThemeToggle: 'btn_theme_toggle',
+  /** Grab handle at the top of a mobile bottom-sheet drawer (ResponsiveDrawer). */
+  DrawerDragHandle: 'btn_drawer_drag_handle',
   /**
    * NavLink badge, keyed by the route's path without the leading slash
    * (e.g. `nav_badge_charges` for `/charges`).

@@ -4,6 +4,38 @@
   border-top-left-radius: var(--mantine-radius-lg);
   border-top-right-radius: var(--mantine-radius-lg);
   position: relative;
+  /* The sheet itself does not scroll — only .body does. When the sheet was
+     the scroll container, the 24px handle band and the handle scrolled away
+     with the content, and the sticky header stopped below that padding, so
+     scrolled fields showed through above the title. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.header {
+  flex-shrink: 0;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Default body padding: the bottom part becomes a trailing spacer. A sticky
+   footer (bottom: 0) stops at the scroll container's padding edge, so a real
+   padding-bottom would leave a band under the footer where scrolled content
+   shows through. Not applied when the caller overrides the body padding. */
+.bodyEndSpacer {
+  padding-bottom: 0;
+}
+
+.bodyEndSpacer::after {
+  content: '';
+  display: block;
+  height: var(--mb-padding, var(--mantine-spacing-md));
 }
 
 /* Tappable + draggable grab handle at the top of the sheet. Sits above any
